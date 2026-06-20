@@ -15,4 +15,5 @@ func GenerateUtilsApp(data stemplates.ProjectSetting) {
 
 	stemplates.WriteTemplateToFileSetting("repository/jwt_utils.go", tmpl, data)
 	stemplates.WriteTemplateToFileSetting("repository/utils.go", tmplHelp, data)
+
 }

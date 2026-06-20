@@ -1,0 +1,52 @@
+package streaming
+
+type ChunkProcessor[T any] struct {
+	items     *[]T
+	size      int
+	flushFunc func([]T) error
+	pool      *SlicePool[T]
+}
+
+func NewChunkProcessor[T any](
+	size int,
+	pool *SlicePool[T],
+	flush func([]T) error,
+) *ChunkProcessor[T] {
+
+	return &ChunkProcessor[T]{
+		items:     pool.Get(),
+		size:      size,
+		flushFunc: flush,
+		pool:      pool,
+	}
+}
+
+func (c *ChunkProcessor[T]) Add(item T) error {
+
+	*c.items = append(*c.items, item)
+
+	if len(*c.items) >= c.size {
+		return c.Flush()
+	}
+
+	return nil
+}
+
+func (c *ChunkProcessor[T]) Flush() error {
+
+	if len(*c.items) == 0 {
+		return nil
+	}
+
+	if err := c.flushFunc(*c.items); err != nil {
+		return err
+	}
+
+	*c.items = (*c.items)[:0]
+
+	return nil
+}
+
+func (c *ChunkProcessor[T]) Close() {
+	c.pool.Put(c.items)
+}

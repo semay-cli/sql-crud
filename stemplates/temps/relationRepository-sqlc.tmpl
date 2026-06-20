@@ -201,14 +201,14 @@ func (s *{{ .AppName | toPascalCase }}Repository) GetAll{{.FieldName}}sFor{{.Par
     defer qb.Release()
 
     {{- if .MtM }}
-    qb.Select({{- range .ResponseModel.Fields}}{{- if ne .DBType "None"}} "{{$.FieldName | toInitials}}.{{.Name | toSnakeCase }}", {{- end }}{{- end }}"{{.FieldName | toInitials}}.{{.FieldName | toInitials}}.created_at","{{.FieldName | toInitials}}.{{.FieldName | toInitials}}.updated_at").
+    qb.Select({{- range .ResponseModel.Fields}}{{- if ne .DBType "None"}} "{{$.FieldName | toInitials}}.{{.Name | toSnakeCase }}", {{- end }}{{- end }}"{{.FieldName | toInitials}}.created_at","{{.FieldName | toInitials}}.updated_at").
         From("{{.LowerFieldName}}s {{.FieldName | toInitials }}").
         Join("JOIN {{.TableName }} {{ .TableName | toInitials}} ON {{.FieldName | toInitials}}.id = {{ .TableName | toInitials}}.{{.LowerFieldName}}_id").
         Where("{{.TableName | toInitials}}.{{.LowerParentName}}_id = ?", {{.ParentName | toInitials}}ID).
         OrderBy("{{.FieldName | toInitials}}.id ASC")
     {{- end }}
     {{- if or .OtM .MtO}}
-    qb.Select({{- range .ResponseModel.Fields}}{{- if ne .DBType "None"}} "{{$.FieldName | toInitials}}.{{.Name | toSnakeCase }}", {{- end }}{{- end }}"{{.FieldName | toInitials}}.{{.FieldName | toInitials}}.created_at","{{.FieldName | toInitials}}.{{.FieldName | toInitials}}.updated_at").
+    qb.Select({{- range .ResponseModel.Fields}}{{- if ne .DBType "None"}} "{{$.FieldName | toInitials}}.{{.Name | toSnakeCase }}", {{- end }}{{- end }}"{{.FieldName | toInitials}}.created_at","{{.FieldName | toInitials}}.updated_at").
         From("{{.FieldName | toSnakeCase}}s {{.FieldName | toInitials }}").
         Where("{{.FieldName | toInitials}}.{{.LowerParentName}}_id = ? ", {{.ParentName | toInitials}}ID).
         OrderBy("{{.FieldName | toInitials}}.id ASC")

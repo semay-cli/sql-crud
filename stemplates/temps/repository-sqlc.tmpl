@@ -190,18 +190,23 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.Name}}sByIDs(
     }
 
     isPG := s.DB.Dialector.Name() == "postgres"
+    qb := querybuilder.GetBuilder(isPG)
+    defer qb.Release()
+
+    qb.Select(
+        {{- range .Fields}}{{- if ne .DBType "None"}} "{{.Name | toSnakeCase}}", {{- end }}{{- end }}
+        "created_at","updated_at",
+    ).
+        From("{{.Name | toSnakeCase}}s").
+        Where("id = ANY (?)", ids)
+
+    query, args, err := qb.ToSql()
+    if err != nil { return err }
 
     // 🚀 NATIVE POSTGRES OPTIMIZED PATH
     if s.NativePool != nil {
-        query := `
-            SELECT
-                {{- range .Fields}}{{- if ne .DBType "None"}} {{.Name | toSnakeCase}}, {{- end }}{{- end }}
-                created_at, updated_at
-            FROM {{.Name | toSnakeCase}}s
-            WHERE id = ANY($1)
-        `
 
-        rows, err := s.NativePool.Query(ctx, query, ids)
+        rows, err := s.NativePool.Query(ctx, query, args...)
         if err != nil { return err }
         defer rows.Close()
 
@@ -230,20 +235,7 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.Name}}sByIDs(
     }
 
     // 🧱 FALLBACK PATH
-    qb := querybuilder.GetBuilder(isPG)
-    defer qb.Release()
-
-    qb.Select(
-        {{- range .Fields}}{{- if ne .DBType "None"}} "{{.Name | toSnakeCase}}", {{- end }}{{- end }}
-        "created_at","updated_at",
-    ).
-        From("{{.Name | toSnakeCase}}s").
-        Where("id IN (?)", ids)
-
-    query, args, err := qb.ToSql()
-    if err != nil { return err }
-
-    rows, err := s.SQLC.QueryContext(ctx, query, args...)
+       rows, err := s.SQLC.QueryContext(ctx, query, args...)
     if err != nil { return err }
     defer rows.Close()
 
@@ -287,24 +279,29 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}sBy{{ $field | g
     }
 
     isPG := s.DB.Dialector.Name() == "postgres"
+    qb := querybuilder.GetBuilder(isPG)
+    defer qb.Release()
+
+    qb.Select(
+        {{- range $.Fields}}{{- if ne .DBType "None"}}
+        "{{.Name | toSnakeCase}}",
+        {{- end}}{{- end}}
+        "created_at",
+        "updated_at",
+    ).
+        From("{{$.Name | toSnakeCase}}s").
+        Where("{{ $field | getBase }} = ANY (?)", values)
+
+    query, args, err := qb.ToSql()
+    if err != nil { return err }
 
     // =========================
     // 🚀 NATIVE POSTGRES PATH
     // =========================
     if s.NativePool != nil {
 
-        query := `
-            SELECT
-                {{- range $.Fields}}{{- if ne .DBType "None"}}
-                {{.Name | toSnakeCase}},
-                {{- end}}{{- end}}
-                created_at,
-                updated_at
-            FROM {{$.Name | toSnakeCase}}s
-            WHERE {{ $field | getBase }} = ANY($1)
-        `
-
-        rows, err := s.NativePool.Query(ctx, query, values)
+    
+        rows, err := s.NativePool.Query(ctx, query, args...)
         if err != nil { return err }
         defer rows.Close()
 
@@ -332,26 +329,9 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}sBy{{ $field | g
         *out = items
         return rows.Err()
     }
+  
 
-    // =========================
     // 🧱 FALLBACK PATH
-    // =========================
-    qb := querybuilder.GetBuilder(isPG)
-    defer qb.Release()
-
-    qb.Select(
-        {{- range $.Fields}}{{- if ne .DBType "None"}}
-        "{{.Name | toSnakeCase}}",
-        {{- end}}{{- end}}
-        "created_at",
-        "updated_at",
-    ).
-        From("{{$.Name | toSnakeCase}}s").
-        Where("{{ $field | getBase }} IN (?)", values)
-
-    query, args, err := qb.ToSql()
-    if err != nil { return err }
-
     rows, err := s.SQLC.QueryContext(ctx, query, args...)
     if err != nil { return err }
     defer rows.Close()
@@ -504,7 +484,7 @@ func (s *{{ .AppName | toPascalCase }}Repository) Delete{{.Name}}(ctx context.Co
     qb := querybuilder.GetBuilder(isPG)
     defer qb.Release()
 
-    qb.Delete("{{.Name | toSnakeCase }}s").Where("id", id)
+    qb.Delete("{{.Name | toSnakeCase }}s").Where("id = ?", id)
     query, args, _ := qb.ToSql()
 
     var err error
@@ -587,7 +567,7 @@ func (s *{{ .AppName | toPascalCase }}Repository) BatchCreate{{.Name}}s(ctx cont
     {{- if .SnowFlake }}{{ $colCount = 1 }}{{ end -}}
     {{- range .Fields -}}{{ if and (or .Post (eq .Name "Password") (eq .Name "UUID")) (ne .Name "ID") (ne .Name "CreatedAt") }}{{ $colCount = add $colCount 1 }}{{ end }}{{ end -}}
 
-    for i := 0; i < count; i++ {
+    for i := range count {
         p := &posted_{{.LowerName}}s[i]
         startIdx := len(flat)
         {{ if $break_3 }}u, _ := uuid.NewV7(); uStr := u.String();{{- end }}

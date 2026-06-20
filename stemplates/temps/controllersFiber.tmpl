@@ -140,10 +140,13 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}ByID(contx fibe
 	resp := common.GetResponseHTTP()
 	defer common.PutResponseHTTP(resp)
 
-	var item models.{{.Name}}
+	
+	item := models.{{.Name}}Pool.Get()
+	defer models.{{.Name}}Pool.Put(item)
+	
 
     // Fetch {{.LowerName}} from service
-	err := ctrl.Svc.GetOne{{.Name}}(contx.Context(), id,&item)
+	err := ctrl.Svc.GetOne{{.Name}}(contx.Context(), id,item)
 	if err != nil {
 		resp.Message = err.Error()
 		resp.Success = false
@@ -151,16 +154,10 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}ByID(contx fibe
 		return common.SendJSON(contx,fiber.StatusInternalServerError, resp)
 	}
 
-	// 2. Borrow the single UserGet item for the JSON data
-	poolItem := models.{{.Name}}GetItemPool.Get()
-	defer models.{{.Name}}GetItemPool.Put(poolItem)
-	
-	// 5. Copy from Stack -> Pooled Item
-	item.CopyTo(poolItem)
 	
 	resp.Success = true
 	resp.Message = "Success"
-	resp.Data = poolItem
+	resp.Data = item
 	return common.SendJSON(contx,fiber.StatusOK, resp)
 
 }

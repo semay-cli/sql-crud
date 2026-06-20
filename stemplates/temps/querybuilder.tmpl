@@ -170,9 +170,14 @@ func (b *Builder) SetExpr(col, expr string) *Builder {
 	return b
 }
 
-/*
-Where FIX (non-breaking)
+func (b *Builder) SetExprMulti(col, expr string, args ...any) *Builder {
+	b.setClauses = append(b.setClauses, col+" = "+expr)
+	b.args = append(b.args, args...)
+	return b
+}
 
+
+/*
 Rules:
 - If query has NO '?', arg is ignored
 - If arg is nil AND no '?', do NOT bind
@@ -277,6 +282,12 @@ func (b *Builder) Offset(offset int) *Builder {
 
 func (b *Builder) Suffix(s string) *Builder {
 	b.suffix = s
+	return b
+}
+
+func (b *Builder) WhereMulti(query string, args ...any, ) *Builder {
+	b.where = append(b.where, query)
+	b.args = append(b.args, args...)
 	return b
 }
 

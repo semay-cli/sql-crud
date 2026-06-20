@@ -30,7 +30,11 @@ func NewEnvConfig() (*EnvConfig, error) {
 		configPath = "./configs" // default
 	}
 
+	godotenv.Load(filepath.Join(configPath, ".env"))
+
 	env := os.Getenv("APP_ENV")
+	fmt.Printf("APP_ENV: %s\n", env)
+
 	if env == "" {
 		env = "dev" // default
 	}

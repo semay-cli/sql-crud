@@ -29,4 +29,5 @@ func GenerateCommon(data stemplates.Data) {
 	stemplates.WriteTemplateToFile("common/json.go", tmplJSONPool, data)
 	stemplates.WriteTemplateToFile("querybuilder/query_builder.go", tmplQueryBuilder, data)
 	stemplates.WriteTemplateToFile("querybuilder/query_builder_test.go", tmplQueryBuilderTest, data)
+	GenerateStream(data)
 }

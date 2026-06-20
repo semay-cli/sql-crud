@@ -1,0 +1,27 @@
+package streaming
+
+import (
+	"bytes"
+	"sync"
+)
+
+var ByteBufferPool = sync.Pool{
+	New: func() any {
+		return bytes.NewBuffer(make([]byte, 0, 1024*1024))
+	},
+}
+
+func GetBuffer() *bytes.Buffer {
+	buf := ByteBufferPool.Get().(*bytes.Buffer)
+	buf.Reset()
+	return buf
+}
+
+func PutBuffer(buf *bytes.Buffer) {
+	if buf.Cap() > 32*1024*1024 {
+		return
+	}
+
+	buf.Reset()
+	ByteBufferPool.Put(buf)
+}

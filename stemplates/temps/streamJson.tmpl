@@ -1,0 +1,95 @@
+package streaming
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+)
+
+func BuildJSONArray(
+	buf *bytes.Buffer,
+	items [][]byte,
+) {
+
+	buf.Reset()
+
+	buf.WriteByte('[')
+
+	for i, item := range items {
+
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+
+		buf.Write(item)
+	}
+
+	buf.WriteByte(']')
+}
+
+func StreamJSONArray(
+	reader io.Reader,
+	arrayField string,
+	handler func(json.RawMessage) error,
+) error {
+
+	decoder := json.NewDecoder(reader)
+
+	t, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+
+	if delim, ok := t.(json.Delim); !ok || delim != '{' {
+		return io.ErrUnexpectedEOF
+	}
+
+	for decoder.More() {
+
+		keyToken, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+
+		key := keyToken.(string)
+
+		if key != arrayField {
+
+			var skip json.RawMessage
+			if err := decoder.Decode(&skip); err != nil {
+				return err
+			}
+
+			continue
+		}
+
+		t, err := decoder.Token()
+		if err != nil {
+			return err
+		}
+
+		if delim, ok := t.(json.Delim); !ok || delim != '[' {
+			return io.ErrUnexpectedEOF
+		}
+
+		for decoder.More() {
+
+			var raw json.RawMessage
+
+			if err := decoder.Decode(&raw); err != nil {
+				return err
+			}
+
+			if err := handler(raw); err != nil {
+				return err
+			}
+		}
+
+		_, err = decoder.Token()
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

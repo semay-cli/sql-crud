@@ -1,0 +1,41 @@
+package streaming
+
+import (
+	"encoding/json"
+	"sync"
+)
+
+type SlicePool[T any] struct {
+	pool sync.Pool
+	size int
+}
+
+var RawMessagePool = NewSlicePool[json.RawMessage](10000)
+
+func NewSlicePool[T any](size int) *SlicePool[T] {
+
+	return &SlicePool[T]{
+		size: size,
+		pool: sync.Pool{
+			New: func() any {
+				s := make([]T, 0, size)
+				return &s
+			},
+		},
+	}
+}
+
+func (p *SlicePool[T]) Get() *[]T {
+	return p.pool.Get().(*[]T)
+}
+
+func (p *SlicePool[T]) Put(s *[]T) {
+
+	if cap(*s) > p.size*4 {
+		return
+	}
+
+	*s = (*s)[:0]
+
+	p.pool.Put(s)
+}
