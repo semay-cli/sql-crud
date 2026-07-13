@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"crypto/sha512"
 	"encoding/hex"
+	"time"
 	"golang.org/x/crypto/bcrypt"
 	"{{.ProjectName}}/configs"
 )
@@ -15,8 +16,10 @@ const (
 
 // Pagination represents pagination parameters used in API requests.
 type Pagination struct {
-	Page int // Page number (starts from 1)
-	Size int // Number of items per page
+	Page            int        // Page number (starts from 1)
+	Size            int        // Number of items per page
+	CursorID        string     // Last seen ID for cursor pagination
+	CursorCreatedAt *time.Time // Last seen created_at for cursor pagination
 }
 
 // Validate checks and adjusts the pagination values to enforce sane defaults and limits.

@@ -14,6 +14,7 @@ import (
 	"time"
 	"golang.org/x/sys/unix"
 	"slices"
+	"strings"
 
 
 	{{- range .AppNames}}
@@ -22,7 +23,7 @@ import (
 	{{ . | replaceString }}_svc "{{$.ProjectName}}/{{ . }}/services"
 	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/{{ . }}/controllers"
 	{{- end }}
-
+    flyway "github.com/semay-cli/flyway"
 	"{{.ProjectName}}/cache"
 	"{{.ProjectName}}/configs"
 	"{{.ProjectName}}/logs"
@@ -61,7 +62,7 @@ var (
 				Logger             *logs.Logger
 				{{- range .AppNames}}
 				{{ . | toPascalCase }}Ctrl      *{{ . | replaceString }}_ctrl.{{ . | toPascalCase }}Controller           `name:"{{ . | replaceString }}_controller"`
-
+                {{ . | toPascalCase }}DB        *database.DBBundle `name:"{{ . | replaceString }}_db"`
 				{{- end}}
 				Scheduler          *crons.ScheduledService
 			}) {
@@ -76,10 +77,16 @@ var (
 					deps.Logger.Info(fmt.Sprintf("Worker PID %d starting Echo...", os.Getpid()))
 					port := deps.Cfg.Get("HTTP_PORT")
 					addr := "0.0.0.0:" + port
+
 					runWorker(deps.App, addr, deps.Logger)
 				} else {
 					// MASTER: Start the scheduler and spawn workers
 					deps.Scheduler.Start()
+				{{- range .AppNames}}
+					if err := runMigrations(deps.Cfg, "{{ . | replaceString }}"); err != nil {
+						deps.Logger.Fatalf("migrations failed: %v", err)
+					}
+				{{- end}}
 					startMaster(deps.Logger,enablePrefork)
 				}
 
@@ -334,6 +341,7 @@ func buildContainer() *dig.Container {
 	mustProvide(container.Provide(func(cfg *configs.EnvConfig,logger *logs.Logger) (*database.DBBundle, error) {
 		return database.ReturnSession("{{ . | replaceString }}", cfg, logger)
 	}, dig.Name("{{ . | replaceString }}_db")))
+
 	{{- end }}
 
 
@@ -400,6 +408,62 @@ func buildContainer() *dig.Container {
 		return NewEchoApp(cfg,logger ,appTracer, prom)
 	}))
 	return container
+}
+
+// ----- DB Flyway Migrations -----
+func runMigrations(cfg *configs.EnvConfig, appName string) error {
+	app := strings.ToUpper(appName)
+
+	dsn := cfg.Get(app + "_POSTGRES_URI")
+	if dsn == "" {
+		return fmt.Errorf("%s_POSTGRES_URI is not configured", app)
+	}
+
+	connConfig, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return fmt.Errorf("parse postgres config: %w", err)
+	}
+
+	if appName != "" {
+		connConfig.RuntimeParams["search_path"] = appName
+	}
+
+	db := stdlib.OpenDB(*connConfig)
+	defer db.Close()
+
+	if err := db.Ping(); err != nil {
+		return fmt.Errorf("ping database: %w", err)
+	}
+
+	fw, err := flyway.New(
+		flyway.DefaultConfig(),
+
+		flyway.WithDB(db),
+		flyway.WithDriver("postgres"),
+
+		flyway.WithSchema(appName),
+
+		flyway.WithLocations(
+			"filesystem:db/migration",
+		),
+
+		flyway.WithPlaceholders(map[string]string{
+			"env": "dev",
+		}),
+
+		flyway.WithCallback(
+			flyway.EventBeforeEach,
+			func(ctx context.Context, conn *sql.Conn, info flyway.CallbackInfo) error {
+				log.Println("Running", info.Script)
+				return nil
+			},
+		),
+	)
+	if err != nil {
+		return err
+	}
+
+	return fw.Migrate(context.Background())
 }
 
 // ---- CLI Flags ----

@@ -39,6 +39,7 @@ func SetupRoutes(app *fiber.App,  ctrls *controllers.{{ .AppName | toPascalCase 
 	gapp.Get("/{{.LowerName}}", ctrls.Get{{.Name}}s).Name("{{.AppName | replaceString}}_can_view_{{.LowerName}}")
 	gapp.Get("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Get{{.Name}}ByID).Name("{{.AppName | replaceString}}_can_view_{{.LowerName}}")
 	gapp.Post("/{{.LowerName}}", ctrls.Post{{.Name}}).Name("{{.AppName | replaceString}}_can_add_{{.LowerName}}")
+	gapp.Post("/{{.LowerName}}/stream", ctrls.Upload{{.Name}}Stream).Name("{{.AppName | replaceString}}_can_upload_{{.LowerName}}")
 	gapp.Patch("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Patch{{.Name}}).Name("{{.AppName | replaceString}}_can_change_{{.LowerName}}")
 	gapp.Delete("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Delete{{.Name}}).Name("{{.AppName | replaceString}}_can_delete_{{.LowerName}}")
 

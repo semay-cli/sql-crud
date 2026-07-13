@@ -75,6 +75,7 @@ APP_NAME=dev
 
 #Database config settings
 #{{ .AppName | replaceStringCapitalize }}_DB_TYPE=postgres
+#{{ .AppName | replaceStringCapitalize }}_PG_SCHEMA={{ .AppName | replaceString }}
 #{{ .AppName | replaceStringCapitalize }}_POSTGRES_URI="host=localhost user=blueuser password=default dbname=learning_one port=5432 sslmode=disable"
 {{ .AppName | replaceStringCapitalize }}_DB_TYPE="sqlite"
 {{ .AppName | replaceStringCapitalize }}_SQLLITE_URI="{{ .AppName | replaceString}}_blue.db"

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 	"strconv"
@@ -17,9 +18,47 @@ import (
 	{{- end }}
 
 	"{{ .ProjectName }}/{{ $.AppName }}/models"
+	"{{ .ProjectName }}/streaming"
 	 "gorm.io/gorm"
 
 )
+
+func (s *{{ .AppName | toPascalCase }}Repository) Insert{{.Name}}Chunk(
+	ctx context.Context,
+	chunk []json.RawMessage,
+) error {
+
+	buf := streaming.GetBuffer()
+	defer streaming.PutBuffer(buf)
+
+	rawItems := make([][]byte, len(chunk))
+	for i := range chunk {
+		rawItems[i] = chunk[i]
+	}
+
+	streaming.BuildJSONArray(buf, rawItems)
+
+	query := `
+	INSERT INTO {{.LowerName}}_staging
+	(
+		payload,
+		created_at
+	)
+	VALUES
+	(
+		$1,
+		NOW()
+	)
+	`
+
+	if s.NativePool != nil {
+		_, err := s.NativePool.Exec(ctx, query, buf.Bytes())
+		return err
+	}
+
+	_, err := s.SQLC.ExecContext(ctx, query, buf.Bytes())
+	return err
+}
 
 
 
@@ -152,8 +191,11 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.Name}}s(ctx context.Cont
 
 	var {{.LowerName}}s []models.{{.Name}}Get
 	_ = pagination.Validate()
-	offset := int((pagination.Page - 1) * pagination.Size)
-	result := query.WithContext(ctx).Order("id desc").Limit(int(pagination.Size)).Offset(offset).Scan(&{{.LowerName}}s)
+	if pagination.CursorCreatedAt != nil && pagination.CursorID != "" {
+		query = query.WhereMulti("(created_at, id) < (?, ?)", *pagination.CursorCreatedAt, pagination.CursorID)
+	}
+
+	result := query.WithContext(ctx).Order("created_at desc, id desc").Limit(int(pagination.Size)).Scan(&{{.LowerName}}s)
 	if result.Error != nil {
 		return nil, 0, result.Error
 	}

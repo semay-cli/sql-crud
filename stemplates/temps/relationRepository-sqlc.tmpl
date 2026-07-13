@@ -135,9 +135,12 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.FieldName
         Where("{{.FieldName | toInitials}}.{{.LowerParentName}}_id = ?", {{.ParentName | toInitials}}ID)
     {{- end}}
 
-    qb.OrderBy("{{.FieldName | toInitials}}.id ASC").
-        Limit(pagination.Size).
-        Offset((pagination.Page - 1) * pagination.Size)
+    if pagination.CursorCreatedAt != nil && pagination.CursorID != "" {
+        qb = qb.WhereMulti("({{.FieldName | toInitials}}.created_at, {{.FieldName | toInitials}}.id) < (?, ?)", *pagination.CursorCreatedAt, pagination.CursorID)
+    }
+
+    qb.OrderBy("{{.FieldName | toInitials}}.created_at DESC, {{.FieldName | toInitials}}.id DESC").
+        Limit(pagination.Size)
 
     query, args, err := qb.ToSql()
     if err != nil {
@@ -182,6 +185,9 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.FieldName
                 return 0,err
             }
             item.Reset()
+        }
+        if err := rows.Err(); err != nil {
+            return 0, err
         }
     }
 
@@ -256,6 +262,9 @@ func (s *{{ .AppName | toPascalCase }}Repository) GetAll{{.FieldName}}sFor{{.Par
             }
             item.Reset()
         }
+        if err := rows.Err(); err != nil {
+			return  err
+		}
     }
     *out = finalitems
     return nil
@@ -331,6 +340,9 @@ func (s *{{ .AppName | toPascalCase }}Repository) GetAll{{.FieldName}}s{{.Parent
             }
             item.Reset()
         }
+        if err := rows.Err(); err != nil {
+			return  err
+		}
     }
     *out = finalitems
     return nil

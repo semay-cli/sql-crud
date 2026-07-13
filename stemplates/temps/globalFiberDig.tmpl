@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	 _ "net/http/pprof"
 
 
@@ -16,7 +17,7 @@ import (
 	{{ . | replaceString }}_svc "{{$.ProjectName}}/{{ . }}/services"
 	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/{{ . }}/controllers"
 	{{- end }}
-
+    flyway "github.com/semay-cli/flyway"
 	"{{.ProjectName}}/cache"
 	"{{.ProjectName}}/configs"
 	"{{.ProjectName}}/logs"
@@ -55,7 +56,7 @@ var (
 				Logger             *logs.Logger
 				{{- range .AppNames}}
 				{{ . | toPascalCase }}Ctrl      *{{ . | replaceString }}_ctrl.{{ . | toPascalCase }}Controller           `name:"{{ . | replaceString }}_controller"`
-
+                {{ . | toPascalCase }}DB        *database.DBBundle `name:"{{ . | replaceString }}_db"`
 				{{- end}}
 				Scheduler          *crons.ScheduledService
 			}) {
@@ -70,6 +71,14 @@ var (
 						log.Println(http.ListenAndServe("localhost:6060", nil))
 					}()
 					deps.Scheduler.Start()
+				}
+				// run flyway migrations
+				if !fiber.IsChild() {
+				{{- range .AppNames}}
+					if err := runMigrations(deps.Cfg, "{{ . | replaceString }}"); err != nil {
+						deps.Logger.Fatalf("migrations failed: %v", err)
+					}
+                {{- end}}
 				}
 
 				// starting server
@@ -139,7 +148,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 
 	// idempotency middleware
 	app.Use(idempotency.New())
-	
+
 
 	//If fiber default Rate limiting(uncomment the below and comment the above)
 	//rateLimit, _ := strconv.ParseFloat(cfg.GetOrDefault("RATE_LIMIT_PER_SECOND", "50000"), 64)
@@ -174,7 +183,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 		return ctx.SendFile("./dist/django_admin_ui/index.html")
 	}).Name("Admin_UI")
 
-	{{- end }}	
+	{{- end }}
 	{{- if eq .AuthAppType  "sso" }}
 	app.Get("/adm/*", static.New("./dist/sso_admin_ui"))
 
@@ -182,7 +191,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 		return ctx.SendFile("./dist/sso_admin_ui/index.html")
 	}).Name("Admin_UI")
 	{{- end }}
-	
+
 
 	app.Get("/health", func(c fiber.Ctx) error {
 		c.Set("X-Service", "api")
@@ -262,9 +271,8 @@ func buildContainer() *dig.Container {
 	mustProvide(container.Provide(func(cfg *configs.EnvConfig,logger *logs.Logger) (*database.DBBundle, error) {
 		return database.ReturnSession("{{ . | replaceString }}", cfg, logger)
 	}, dig.Name("{{ . | replaceString }}_db")))
-	{{- end }}
 
-
+    {{- end }}
 	{{ range .AppNames}}
 
 	// Provide {{ . | replaceString }} repository
@@ -330,6 +338,63 @@ func buildContainer() *dig.Container {
 
 	return container
 }
+
+// ----- DB Flyway Migrations -----
+func runMigrations(cfg *configs.EnvConfig, appName string) error {
+	app := strings.ToUpper(appName)
+
+	dsn := cfg.Get(app + "_POSTGRES_URI")
+	if dsn == "" {
+		return fmt.Errorf("%s_POSTGRES_URI is not configured", app)
+	}
+
+	connConfig, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return fmt.Errorf("parse postgres config: %w", err)
+	}
+
+	if appName != "" {
+		connConfig.RuntimeParams["search_path"] = appName
+	}
+
+	db := stdlib.OpenDB(*connConfig)
+	defer db.Close()
+
+	if err := db.Ping(); err != nil {
+		return fmt.Errorf("ping database: %w", err)
+	}
+
+	fw, err := flyway.New(
+		flyway.DefaultConfig(),
+
+		flyway.WithDB(db),
+		flyway.WithDriver("postgres"),
+
+		flyway.WithSchema(appName),
+
+		flyway.WithLocations(
+			"filesystem:db/migration",
+		),
+
+		flyway.WithPlaceholders(map[string]string{
+			"env": "dev",
+		}),
+
+		flyway.WithCallback(
+			flyway.EventBeforeEach,
+			func(ctx context.Context, conn *sql.Conn, info flyway.CallbackInfo) error {
+				log.Println("Running", info.Script)
+				return nil
+			},
+		),
+	)
+	if err != nil {
+		return err
+	}
+
+	return fw.Migrate(context.Background())
+}
+
 
 // ---- CLI Flags ----
 

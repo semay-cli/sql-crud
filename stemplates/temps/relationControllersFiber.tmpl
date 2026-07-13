@@ -2,6 +2,7 @@
 package controllers
 
 import (
+	"time"
 	{{- $break_math := false }}
 		{{- if .MtM}}
 	{{- $break_math = true }}
@@ -133,6 +134,18 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 	if v, err := args.GetUint("size"); err == nil {
 		Limit = int(v)
 	}
+	cursorID := contx.Query("cursor_id")
+	var cursorCreatedAt *time.Time
+	if rawCursorCreatedAt := contx.Query("cursor_created_at"); rawCursorCreatedAt != "" {
+		parsedCursorCreatedAt, err := time.Parse(time.RFC3339, rawCursorCreatedAt)
+		if err != nil {
+			resp_err.Message = "Invalid cursor_created_at"
+			resp_err.Success = false
+			resp_err.Data = nil
+			return common.SendJSON(contx, fiber.StatusBadRequest, resp_err)
+		}
+		cursorCreatedAt = &parsedCursorCreatedAt
+	}
 	
 	//  checking if query parameters  are correct
 	if Page == 0 || Limit == 0 {
@@ -147,8 +160,10 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 
     // Prepare pagination model
 	pagination := models.Pagination{
-		Page:   Page,
-		Size:   Limit,
+		Page:            Page,
+		Size:            Limit,
+		CursorID:        cursorID,
+		CursorCreatedAt: cursorCreatedAt,
 	}
 
 	// validate pagination

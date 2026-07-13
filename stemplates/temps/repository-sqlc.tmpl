@@ -2,6 +2,7 @@ package repository
 
 import (
     "context"
+    "encoding/json"
     "fmt"
     "database/sql"
     {{- $break_3 := false }}
@@ -15,10 +16,48 @@ import (
     "github.com/google/uuid"
     {{- end }}
     "{{ .ProjectName }}/{{ $.AppName }}/models"
+    "{{ .ProjectName }}/streaming"
     "{{ .ProjectName }}/querybuilder"
     "{{ .ProjectName }}/common"
     "github.com/jackc/pgx/v5"
 )
+
+func (s *{{ .AppName | toPascalCase }}Repository) Insert{{.Name}}Chunk(
+    ctx context.Context,
+    chunk []json.RawMessage,
+) error {
+
+    buf := streaming.GetBuffer()
+    defer streaming.PutBuffer(buf)
+
+    rawItems := make([][]byte, len(chunk))
+    for i := range chunk {
+        rawItems[i] = chunk[i]
+    }
+
+    streaming.BuildJSONArray(buf, rawItems)
+
+    query := `
+    INSERT INTO {{.LowerName}}_staging
+    (
+        payload,
+        created_at
+    )
+    VALUES
+    (
+        $1,
+        NOW()
+    )
+    `
+
+    if s.NativePool != nil {
+        _, err := s.NativePool.Exec(ctx, query, buf.Bytes())
+        return err
+    }
+
+    _, err := s.SQLC.ExecContext(ctx, query, buf.Bytes())
+    return err
+}
 
 
 // Create inserts a new {{.LowerName}}
@@ -300,7 +339,7 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}sBy{{ $field | g
     // =========================
     if s.NativePool != nil {
 
-    
+
         rows, err := s.NativePool.Query(ctx, query, args...)
         if err != nil { return err }
         defer rows.Close()
@@ -329,7 +368,7 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}sBy{{ $field | g
         *out = items
         return rows.Err()
     }
-  
+
 
     // 🧱 FALLBACK PATH
     rows, err := s.SQLC.QueryContext(ctx, query, args...)
@@ -394,7 +433,11 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.Name}}s(ctx context.Cont
     }
     {{- end}}
 
-    qb = qb.OrderBy("id DESC").Limit(pagination.Size).Offset((pagination.Page - 1) * pagination.Size)
+    if pagination.CursorCreatedAt != nil && pagination.CursorID != "" {
+        qb = qb.WhereMulti("({{.Name | toInitials}}.created_at, {{.Name | toInitials}}.id) < (?, ?)", *pagination.CursorCreatedAt, pagination.CursorID)
+    }
+
+    qb = qb.OrderBy("{{.Name | toInitials}}.created_at DESC, {{.Name | toInitials}}.id DESC").Limit(pagination.Size)
     query, args, err := qb.ToSql()
     if err != nil { return 0, err }
 
@@ -443,6 +486,9 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.Name}}s(ctx context.Cont
         }
         item.Reset()
     }
+    if err := rows.Err(); err != nil {
+            return 0, err
+        }
     *out = finalitems
     return uint(totalCount), nil
 }

@@ -14,19 +14,21 @@ WHERE {{ $field | getBase }} = $1 LIMIT 1;
 -- name: List{{.Name}}Paginated :many
 SELECT {{.Name | toInitials }}.*, count(*) OVER() as total_count 
 FROM {{.LowerName}}s {{ .Name | toInitials }}
-ORDER BY id DESC
-LIMIT $1 OFFSET $2;
+WHERE (sqlc.narg('cursor_created_at')::timestamp IS NULL OR sqlc.narg('cursor_id')::bigint IS NULL OR ({{.Name | toInitials }}.created_at, {{.Name | toInitials }}.id) < (sqlc.narg('cursor_created_at')::timestamp, sqlc.narg('cursor_id')::bigint))
+ORDER BY created_at DESC, id DESC
+LIMIT $1;
 {{ if gt (len .SearchFields) 0 }}
 -- name: List{{.Name}}PaginatedFilters :many
 SELECT {{.Name | toInitials }}.*, count(*) OVER() as total_count 
 FROM {{.LowerName}}s {{ .Name | toInitials }}
 WHERE 
+  (sqlc.narg('cursor_created_at')::timestamp IS NULL OR sqlc.narg('cursor_id')::bigint IS NULL OR ({{.Name | toInitials }}.created_at, {{.Name | toInitials }}.id) < (sqlc.narg('cursor_created_at')::timestamp, sqlc.narg('cursor_id')::bigint)) AND
 {{- $len := len .SearchFields -}}
 {{- range $i, $field := .SearchFields }}
   {{ if $field | isValid }}(sqlc.narg('{{ $field | getBase }}') IS NULL OR {{ $model.LowerName | toInitials}}.{{ $field | getBase }} ILIKE '%' || sqlc.narg('{{ $field | getBase }}') || '%'){{- else }}(sqlc.narg('{{ $field | getBase }}') IS NULL OR {{ $model.LowerName | toInitials}}.{{ $field | getBase }} = sqlc.narg('{{ $field | getBase }}')){{- end }} {{- if lt (add $i 1) $len }} AND{{ end }}
 {{- end }}
-ORDER BY id DESC
-LIMIT $1 OFFSET $2;
+ORDER BY created_at DESC, id DESC
+LIMIT $1;
 {{- end }}
 
 -- name: Create{{.Name}} :one
@@ -104,8 +106,9 @@ WHERE {{.LowerParentName}}_id = $1 AND {{.LowerFieldName}}_id = $2;
 SELECT {{ .LowerFieldName | toInitials }}.*,COUNT(*) OVER() as total_count  FROM {{.LowerFieldName}}s {{ .LowerFieldName | toInitials }} 
 JOIN {{.TableName}} {{.TableName | toInitials }} ON {{ .LowerFieldName | toInitials }}.id = {{.TableName | toInitials }}.{{.LowerFieldName}}_id
 WHERE {{.LowerParentName}}_id = $1
-ORDER BY id DESC
-LIMIT $2 OFFSET $3;
+  AND (sqlc.narg('cursor_created_at')::timestamp IS NULL OR sqlc.narg('cursor_id')::bigint IS NULL OR ({{ .LowerFieldName | toInitials }}.created_at, {{ .LowerFieldName | toInitials }}.id) < (sqlc.narg('cursor_created_at')::timestamp, sqlc.narg('cursor_id')::bigint))
+ORDER BY created_at DESC, id DESC
+LIMIT $2;
 
 {{- end}}
 {{- if .OtM}}
@@ -122,8 +125,9 @@ WHERE id=$1 RETURNING *;
 -- name: List{{.FieldName}}sWith{{.ParentName}} :many
 SELECT {{ .LowerFieldName | toInitials }}.*,COUNT(*) OVER() as total_count  FROM {{.LowerFieldName}}s {{ .LowerFieldName | toInitials }} 
 WHERE {{.LowerParentName}}_id = $1
-ORDER BY id DESC
-LIMIT $2 OFFSET $3;
+  AND (sqlc.narg('cursor_created_at')::timestamp IS NULL OR sqlc.narg('cursor_id')::bigint IS NULL OR ({{ .LowerFieldName | toInitials }}.created_at, {{ .LowerFieldName | toInitials }}.id) < (sqlc.narg('cursor_created_at')::timestamp, sqlc.narg('cursor_id')::bigint))
+ORDER BY created_at DESC, id DESC
+LIMIT $2;
 
 {{- end}}
 {{ end}}

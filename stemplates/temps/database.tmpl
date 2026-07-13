@@ -78,10 +78,18 @@ func ReturnSession(app_name string, cfg *configs.EnvConfig, zapLogger *logs.Logg
 		if err != nil {
 			return nil, err
 		}
+
+		schema := cfg.Get(strings.ToUpper(app_name) + "_PG_SCHEMA")
+		if schema == "" {
+			schema = "public"
+		}
+		poolConfig.ConnConfig.RuntimeParams["search_path"] = schema
+		
 		dialer := &net.Dialer{
 			KeepAlive: 5 * time.Minute, // Sends TCP keep-alive probes
 			Timeout:   5 * time.Second,
 		}
+
 		poolConfig.ConnConfig.DialFunc = dialer.DialContext
 		
 		// Pool size: env PG_POOL_MAX_CONNS / PG_POOL_MIN_CONNS (defaults 100/89 for throughput).

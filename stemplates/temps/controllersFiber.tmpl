@@ -2,6 +2,7 @@
 package controllers
 
 import (
+	"time"
 	{{- $break_math := false }}
 	{{- range .Relations }}
 	{{- if .MtM}}
@@ -52,6 +53,20 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}s(contx fiber.C
 	if v, err := args.GetUint("size"); err == nil {
 		Limit = int(v)
 	}
+	cursorID := contx.Query("cursor_id")
+	var cursorCreatedAt *time.Time
+	if rawCursorCreatedAt := contx.Query("cursor_created_at"); rawCursorCreatedAt != "" {
+		parsedCursorCreatedAt, err := time.Parse(time.RFC3339, rawCursorCreatedAt)
+		if err != nil {
+			resp_err := common.GetResponseHTTP()
+			defer common.PutResponseHTTP(resp_err)
+			resp_err.Message = "Invalid cursor_created_at"
+			resp_err.Success = false
+			resp_err.Data = nil
+			return common.SendJSON(contx, fiber.StatusBadRequest, resp_err)
+		}
+		cursorCreatedAt = &parsedCursorCreatedAt
+	}
 
 	// initalize resp
 	resp_err := common.GetResponseHTTP()
@@ -82,8 +97,10 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}s(contx fiber.C
 
 	// Prepare pagination model
 	pagination := models.Pagination{
-		Page:   Page,
-		Size:   Limit,
+		Page:            Page,
+		Size:            Limit,
+		CursorID:        cursorID,
+		CursorCreatedAt: cursorCreatedAt,
 	}
 
 	pagination.Validate()
@@ -224,6 +241,39 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Post{{.Name}}(contx fiber.C
 	resp.Message = "Success"
 	resp.Data = poolItem
 	return common.SendJSON(contx,fiber.StatusOK, resp)
+}
+
+// Upload{{.Name}}Stream streams {{.LowerName}} JSON payloads into staging.
+// @Summary Upload {{.Name}} stream
+// @Description Upload {{.Name}} stream
+// @Tags {{.Name}}s
+// @Security ApiKeyAuth
+// @Accept json
+// @Produce json
+// @Success 200 {object} common.ResponseHTTP[any]{}
+// @Failure 500 {object} common.ResponseHTTP[any]{}
+// @Router /{{.AppName | replaceString}}/{{.LowerName}}/stream [post]
+func (ctrl *{{ .AppName | toPascalCase }}Controller) Upload{{.Name}}Stream(contx fiber.Ctx) error {
+
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
+
+	err := ctrl.Svc.Upload{{.Name}}s(
+		contx.Context(),
+		contx.Request().BodyStream(),
+	)
+
+	if err != nil {
+		resp.Success = false
+		resp.Message = err.Error()
+
+		return common.SendJSON(contx, fiber.StatusInternalServerError, resp)
+	}
+
+	resp.Success = true
+	resp.Message = "Success"
+
+	return common.SendJSON(contx, fiber.StatusOK, resp)
 }
 
 // Patch {{.Name}} to data

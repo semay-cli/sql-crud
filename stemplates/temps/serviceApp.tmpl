@@ -2,7 +2,9 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	{{- $break_3 := false }}
 	{{- range .Fields }}
@@ -12,9 +14,38 @@ import (
 	{{- end }}
 
 	"{{ .ProjectName }}/{{ $.AppName }}/models"
+	"{{ .ProjectName }}/streaming"
 	 "gorm.io/gorm"
 
 )
+
+func (s *{{ .AppName | toPascalCase }}Service) Upload{{.Name}}s(
+	ctx context.Context,
+	reader io.Reader,
+) error {
+
+	chunkProcessor := streaming.NewChunkProcessor(
+		10000,
+		streaming.RawMessagePool,
+		func(chunk []json.RawMessage) error {
+			return s.Repo.Insert{{.Name}}Chunk(ctx, chunk)
+		},
+	)
+	defer chunkProcessor.Close()
+
+	err := streaming.StreamJSONArray(
+		reader,
+		"{{.LowerName}}_list",
+		func(raw json.RawMessage) error {
+			return chunkProcessor.Add(raw)
+		},
+	)
+	if err != nil {
+		return err
+	}
+
+	return chunkProcessor.Flush()
+}
 
 
 

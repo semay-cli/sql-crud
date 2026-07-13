@@ -10,6 +10,18 @@ CREATE TABLE {{.LowerName}}s (
 
 );
 
+CREATE INDEX idx_{{.LowerName}}s_created_at_id
+ON {{.LowerName}}s (created_at DESC, id DESC);
+
+CREATE TABLE {{.LowerName}}_staging (
+    id BIGSERIAL PRIMARY KEY,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_{{.LowerName}}_staging_created_at_id
+ON {{.LowerName}}_staging (created_at DESC, id DESC);
+
 {{- range .Relations }}{{- if .MtM }}{{- if not (inSlice $rendered .TableName) }}
   -- Create many-to-many table for {{.TableName}}
 CREATE TABLE {{.TableName}} (

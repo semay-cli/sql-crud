@@ -137,8 +137,11 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.FieldName
 	}
 
 	_ = pagination.Validate()
-	offset := int((pagination.Page - 1) * pagination.Size)
-	err = s.DB.WithContext(ctx).Model(&models.{{.FieldName}}{}).Joins(join_string).Where(filter_string, {{.LowerParentName}}_id).Order("{{.LowerFieldName}}s.id asc").Limit(int(pagination.Size)).Offset(offset).Scan(&{{.LowerFieldName}}s).Error
+	query := s.DB.WithContext(ctx).Model(&models.{{.FieldName}}{}).Joins(join_string).Where(filter_string, {{.LowerParentName}}_id)
+	if pagination.CursorCreatedAt != nil && pagination.CursorID != "" {
+		query = query.WhereMulti("({{.LowerFieldName}}s.created_at, {{.LowerFieldName}}s.id) < (?, ?)", *pagination.CursorCreatedAt, pagination.CursorID)
+	}
+	err = query.Order("{{.LowerFieldName}}s.created_at desc, {{.LowerFieldName}}s.id desc").Limit(int(pagination.Size)).Scan(&{{.LowerFieldName}}s).Error
 	if err != nil {
 		return  nil,0, fmt.Errorf("failed to fetch {{.LowerFieldName}}s: %v", err)
 	}
@@ -152,8 +155,11 @@ func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.FieldName
 	}
 
 	_ = pagination.Validate()
-	offset := int((pagination.Page - 1) * pagination.Size)
-	err = s.DB.WithContext(ctx).Model(&models.{{.FieldName}}{}).Where(otm_string, {{.LowerParentName}}_id).Order("{{.LowerFieldName}}s.id asc").Limit(int(pagination.Size)).Offset(offset).Scan(&{{.LowerFieldName}}s).Error
+	query := s.DB.WithContext(ctx).Model(&models.{{.FieldName}}{}).Where(otm_string, {{.LowerParentName}}_id)
+	if pagination.CursorCreatedAt != nil && pagination.CursorID != "" {
+		query = query.Where("({{.LowerFieldName}}s.created_at, {{.LowerFieldName}}s.id) < (?, ?)", *pagination.CursorCreatedAt, pagination.CursorID)
+	}
+	err = query.Order("{{.LowerFieldName}}s.created_at desc, {{.LowerFieldName}}s.id desc").Limit(int(pagination.Size)).Scan(&{{.LowerFieldName}}s).Error
 	if err != nil {
 		return nil, 0, err
 	}

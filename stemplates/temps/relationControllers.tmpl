@@ -9,6 +9,7 @@ import (
 
 	"net/http"
 	"strconv"
+	"time"
 	"github.com/labstack/echo/v4"
 	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/{{.AppName}}/models"
@@ -126,6 +127,18 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 	//  parsing Query Prameters
 	Page, _ := strconv.Atoi(contx.QueryParam("page"))
 	Limit, _ := strconv.Atoi(contx.QueryParam("size"))
+	cursorID := contx.QueryParam("cursor_id")
+	var cursorCreatedAt *time.Time
+	if rawCursorCreatedAt := contx.QueryParam("cursor_created_at"); rawCursorCreatedAt != "" {
+		parsedCursorCreatedAt, err := time.Parse(time.RFC3339, rawCursorCreatedAt)
+		if err != nil {
+			resp_err.Message = "Invalid cursor_created_at"
+			resp_err.Success = false
+			resp_err.Data = nil
+			return contx.JSON(http.StatusBadRequest, resp_err)
+		}
+		cursorCreatedAt = &parsedCursorCreatedAt
+	}
 	//  checking if query parameters  are correct
 	if Page == 0 || Limit == 0 {
 		resp_err.Message = "Not Allowed Params"
@@ -139,8 +152,10 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 
     // Prepare pagination model
 	pagination := models.Pagination{
-		Page:   Page,
-		Size:   Limit,
+		Page:            Page,
+		Size:            Limit,
+		CursorID:        cursorID,
+		CursorCreatedAt: cursorCreatedAt,
 	}
 
 	// validate pagination

@@ -3,7 +3,7 @@ version: "2"
 sql:
   - engine: "postgresql"  # Specifies the database engine (PostgreSQL)
     queries: "query.sql"  # Path to your SQL query file(s)
-    schema: "schema.sql"  # Path to your schema SQL file
+    schema: "../db/migration/schema.sql"  # Path to your schema SQL file
     gen:
       go:
         package: "db"  # Go package name for the generated code

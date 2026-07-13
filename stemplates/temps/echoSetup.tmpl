@@ -40,6 +40,7 @@ func SetupRoutes(app *echo.Echo,  ctrls *controllers.{{ .AppName | toPascalCase 
 	gapp.GET("/{{.LowerName}}", ctrls.Get{{.Name}}s).Name = "{{.AppName | replaceString}}_can_view_{{.LowerName}}"
 	gapp.GET("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Get{{.Name}}ByID).Name = "{{.AppName | replaceString}}_can_view_{{.LowerName}}"
 	gapp.POST("/{{.LowerName}}", ctrls.Post{{.Name}}).Name = "{{.AppName | replaceString}}_can_add_{{.LowerName}}"
+	gapp.POST("/{{.LowerName}}/stream", ctrls.Upload{{.Name}}Stream).Name = "{{.AppName | replaceString}}_can_upload_{{.LowerName}}"
 	gapp.PATCH("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Patch{{.Name}}).Name = "{{.AppName | replaceString}}_can_change_{{.LowerName}}"
 	gapp.DELETE("/{{.LowerName}}/:{{.LowerName}}_id", ctrls.Delete{{.Name}}).Name = "{{.AppName | replaceString}}_can_delete_{{.LowerName}}"
 

@@ -13,6 +13,7 @@ import (
 	{{ end }}
 	"net/http"
 	"strconv"
+	"time"
 	"github.com/labstack/echo/v4"
 	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/{{.AppName}}/models"
@@ -46,6 +47,20 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}s(contx echo.Co
     //  parsing Query Prameters
 	Page, _ := strconv.Atoi(contx.QueryParam("page"))
 	Limit, _ := strconv.Atoi(contx.QueryParam("size"))
+	cursorID := contx.QueryParam("cursor_id")
+	var cursorCreatedAt *time.Time
+	if rawCursorCreatedAt := contx.QueryParam("cursor_created_at"); rawCursorCreatedAt != "" {
+		parsedCursorCreatedAt, err := time.Parse(time.RFC3339, rawCursorCreatedAt)
+		if err != nil {
+			resp_err := common.GetResponseHTTP()
+			defer common.PutResponseHTTP(resp_err)
+			resp_err.Message = "Invalid cursor_created_at"
+			resp_err.Success = false
+			resp_err.Data = nil
+			return contx.JSON(http.StatusBadRequest, resp_err)
+		}
+		cursorCreatedAt = &parsedCursorCreatedAt
+	}
 
 	// initalize resp
 	resp_err := common.GetResponseHTTP()
@@ -75,8 +90,10 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.Name}}s(contx echo.Co
 
 	// Prepare pagination model
 	pagination := models.Pagination{
-		Page:   Page,
-		Size:   Limit,
+		Page:            Page,
+		Size:            Limit,
+		CursorID:        cursorID,
+		CursorCreatedAt: cursorCreatedAt,
 	}
 
 	pagination.Validate()
@@ -216,6 +233,39 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Post{{.Name}}(contx echo.Co
 	resp.Success = true
 	resp.Message = "Success"
 	resp.Data = poolItem
+	return contx.JSON(http.StatusOK, resp)
+}
+
+// Upload{{.Name}}Stream streams {{.LowerName}} JSON payloads into staging.
+// @Summary Upload {{.Name}} stream
+// @Description Upload {{.Name}} stream
+// @Tags {{.Name}}s
+// @Security ApiKeyAuth
+// @Accept json
+// @Produce json
+// @Success 200 {object} common.ResponseHTTP[any]{}
+// @Failure 500 {object} common.ResponseHTTP[any]{}
+// @Router /{{.AppName | replaceString}}/{{.LowerName}}/stream [post]
+func (ctrl *{{ .AppName | toPascalCase }}Controller) Upload{{.Name}}Stream(contx echo.Context) error {
+
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
+
+	err := ctrl.Svc.Upload{{.Name}}s(
+		contx.Request().Context(),
+		contx.Request().Body,
+	)
+
+	if err != nil {
+		resp.Success = false
+		resp.Message = err.Error()
+
+		return contx.JSON(http.StatusInternalServerError, resp)
+	}
+
+	resp.Success = true
+	resp.Message = "Success"
+
 	return contx.JSON(http.StatusOK, resp)
 }
 

@@ -72,6 +72,7 @@ APP_NAME=dev
 
 #Database config settings
 {{ . | replaceStringCapitalize }}_DB_TYPE=postgres
+{{ . | replaceStringCapitalize }}_PG_SCHEMA={{ . | replaceString }}
 {{ . | replaceStringCapitalize }}_POSTGRES_URI="host=localhost user=bushu password=default@123 dbname=blue_local port=6432 sslmode=disable"
 #{{ . | replaceStringCapitalize }}_DB_TYPE="sqlite"
 #{{ . | replaceStringCapitalize }}_SQLLITE_URI="{{ . | replaceString}}_blue.db"
