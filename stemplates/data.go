@@ -102,21 +102,24 @@ type Model struct {
 
 // Relationship defines model relationships.
 type Relationship struct {
-	TableName       string  `json:"table_name"`
-	AppName         string  `json:"app_name"`
-	AuthAppName     string  `json:"auth_app_name"`
-	ParentName      string  `json:"parent_name"`
-	LowerParentName string  `json:"lower_parent_name"`
-	FieldName       string  `json:"field_name"`
-	LowerFieldName  string  `json:"lower_field_name"`
-	ParentFields    []Field `json:"parent_fields"`
-	ChildFields     []Field `json:"child_fields"`
-	MtM             bool    `json:"mtm"`
-	OtM             bool    `json:"otm"`
-	MtO             bool    `json:"mto"`
-	BackTick        string  `json:"back_tick"`
-	ProjectName     string  `json:"project_name"`
-	ResponseModel   Model   `json:"response_model"`
+	TableName              string  `json:"table_name"`
+	AppName                string  `json:"app_name"`
+	AuthAppName            string  `json:"auth_app_name"`
+	ParentName             string  `json:"parent_name"`
+	LowerParentName        string  `json:"lower_parent_name"`
+	FieldName              string  `json:"field_name"`
+	LowerFieldName         string  `json:"lower_field_name"`
+	RelationFieldName      string  `json:"relation_field_name"`
+	RelationLowerFieldName string  `json:"relation_lower_field_name"`
+	ParentFields           []Field `json:"parent_fields"`
+	ChildFields            []Field `json:"child_fields"`
+	MtM                    bool    `json:"mtm"`
+	OtM                    bool    `json:"otm"`
+	MtO                    bool    `json:"mto"`
+	OTO                    bool    `json:"oto"`
+	BackTick               string  `json:"back_tick"`
+	ProjectName            string  `json:"project_name"`
+	ResponseModel          Model   `json:"response_model"`
 }
 
 // Field represents a model field.
@@ -266,20 +269,26 @@ func initializeRelations(model *Model) []Relationship {
 	relations := make([]Relationship, 0)
 	for _, relation := range model.RlnModel {
 		rlf := strings.Split(relation, "$")
-		curRelation := Relationship{
-			AppName:         RenderData.AppName,
-			ParentName:      model.Name,
-			LowerParentName: model.LowerName,
-			FieldName:       rlf[0],
-			LowerFieldName:  strings.ToLower(rlf[0]),
-			MtM:             rlf[1] == "mtm",
-			OtM:             rlf[1] == "otm",
-			MtO:             rlf[1] == "mto",
-			BackTick:        "`",
-			ProjectName:     RenderData.ProjectName,
-		}
+		relationFieldName := strings.ToLower(rlf[0])
 		if len(rlf) > 2 {
-			curRelation.TableName = rlf[2]
+			relationFieldName = strings.ToLower(rlf[2])
+		}
+		curRelation := Relationship{
+			AppName:                RenderData.AppName,
+			ParentName:             model.Name,
+			LowerParentName:        model.LowerName,
+			FieldName:              rlf[0],
+			LowerFieldName:         strings.ToLower(rlf[0]),
+			RelationFieldName:      strings.ToLower(relationFieldName),
+			RelationLowerFieldName: relationFieldName,
+			MtM:                    rlf[1] == "mtm",
+			OtM:                    rlf[1] == "otm" || rlf[1] == "oto",
+			MtO:                    rlf[1] == "mto",
+			BackTick:               "`",
+			ProjectName:            RenderData.ProjectName,
+		}
+		if len(rlf) > 3 {
+			curRelation.TableName = rlf[3]
 		}
 		curRelation.ParentFields = model.Fields
 		relations = append(relations, curRelation)

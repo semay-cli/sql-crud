@@ -197,7 +197,7 @@
             "type": "time.Time",
             "annotation": "gorm:\"constraint:not null;\" json:\"last_login,omitempty\"",
             "curd_flag": "true$false$false$false$false$false",
-            "db_type": "TIMESTAMP NOT NULL"
+            "db_type": "TIMESTAMP"
           },
           {
             "name": "Disabled",
@@ -233,7 +233,7 @@
             "annotation": "gorm:\"many2many:user_scopes; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"scopes,omitempty\"",
             "curd_flag": "false$false$false$false$false$true",
             "db_type": "None"
-          }        
+          }
         ]
       },
       {
@@ -374,4 +374,3 @@
       }
     ]
   }
-  

@@ -185,7 +185,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 
 	{{- end }}
 	{{- if eq .AuthAppType  "sso" }}
-	app.Get("/adm/*", static.New("./dist/sso_admin_ui"))
+	app.Use("/adm/*", static.New("./dist/sso_admin_ui"))
 
 	app.Get("/admin/*", func(ctx fiber.Ctx) error {
 		return ctx.SendFile("./dist/sso_admin_ui/index.html")
@@ -391,8 +391,14 @@ func runMigrations(cfg *configs.EnvConfig, appName string) error {
 	if err != nil {
 		return err
 	}
+	ctx := context.Background()
+	err = fw.Migrate(ctx)
+	if err := fw.Repair(ctx); err != nil {
+		return err
+	}
 
-	return fw.Migrate(context.Background())
+	// Retry
+	return fw.Migrate(ctx)
 }
 
 

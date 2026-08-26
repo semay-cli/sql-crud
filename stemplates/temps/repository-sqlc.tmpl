@@ -128,9 +128,11 @@ func (s *{{ .AppName | toPascalCase }}Repository) Create{{.Name}}(ctx context.Co
 func (s *{{ .AppName | toPascalCase }}Repository) GetOne{{.Name}}(ctx context.Context, id string, out *models.{{.Name}}) error {
     cacheKey := "{{.LowerName}}:" + id
     if cached, found := s.Cache.Get(cacheKey); found {
-        *out = *(cached.(*models.{{.Name}}))
-        return nil
-    }
+		if u, ok := cached.(*models.{{.Name}}); ok {
+			*out = *u
+			return nil
+		}
+	}
 
     isPG := s.DB.Dialector.Name() == "postgres"
     qb := querybuilder.GetBuilder(isPG)
@@ -154,7 +156,9 @@ func (s *{{ .AppName | toPascalCase }}Repository) GetOne{{.Name}}(ctx context.Co
         )
     }
 
-    if err == nil { s.Cache.Set(cacheKey, out) }
+    cachedCopy := *out
+	s.Cache.Set(cacheKey, &cachedCopy)
+
     return err
 }
 
@@ -166,9 +170,11 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}By{{ $field | ge
     // checking Cache if it exists
     cacheKey := "{{$.LowerName}}:" + {{ $field | toSnakeCase }}
     if cached, found := s.Cache.Get(cacheKey); found {
-        *out = *(cached.(*models.{{$.Name}}))
-        return nil
-    }
+		if u, ok := cached.(*models.{{$.Name}}); ok {
+			*out = *u
+			return nil
+		}
+	}
 
     isPG := s.DB.Dialector.Name() == "postgres"
     qb := querybuilder.GetBuilder(isPG)
@@ -207,10 +213,9 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}By{{ $field | ge
         return err
     }
 
-    if out != nil {
-        cachedCopy := *out
-        s.Cache.Set(cacheKey, &cachedCopy)
-    }
+    cachedCopy := *out
+    s.Cache.Set(cacheKey, &cachedCopy)
+
 
     return nil
 }

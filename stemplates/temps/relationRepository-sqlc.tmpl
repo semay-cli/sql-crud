@@ -11,11 +11,11 @@ import (
 )
 
 // ##########################################################
-// ##########  Relationship Services to {{.FieldName}}
+// ##########  Relationship Services to {{.RelationFieldName}}
 // ##########################################################
 
 // 1. Add Relationship
-func (s *{{ .AppName | toPascalCase }}Repository) Add{{.ParentName}}To{{.FieldName}}(ctx context.Context, {{.ParentName | toLowerCaseName}}ID, {{.LowerFieldName}}ID string, tx any) error {
+func (s *{{ .AppName | toPascalCase }}Repository) Add{{.ParentName}}To{{.RelationFieldName}}(ctx context.Context, {{.ParentName | toLowerCaseName}}ID, {{.LowerFieldName}}ID string, tx any) error {
     {{.ParentName | toInitials}}ID, err := strconv.Atoi({{.ParentName | toLowerCaseName}}ID)
     if err != nil {
         return err
@@ -63,7 +63,7 @@ func (s *{{ .AppName | toPascalCase }}Repository) Add{{.ParentName}}To{{.FieldNa
 }
 
 // 2. Remove Relationship
-func (s *{{ .AppName | toPascalCase }}Repository) Remove{{ .ParentName}}From{{.FieldName}}(ctx context.Context, {{.ParentName | toLowerCaseName}}ID, {{.LowerFieldName}}ID string, tx any) error {
+func (s *{{ .AppName | toPascalCase }}Repository) Remove{{ .ParentName}}From{{.RelationFieldName}}(ctx context.Context, {{.ParentName | toLowerCaseName}}ID, {{.LowerFieldName}}ID string, tx any) error {
     {{- if .MtM }}
     {{.ParentName | toInitials}}ID, err := strconv.Atoi({{.ParentName | toLowerCaseName}}ID)
     if err != nil {
@@ -113,7 +113,7 @@ func (s *{{ .AppName | toPascalCase }}Repository) Remove{{ .ParentName}}From{{.F
 }
 
 // 3. Get Relationship (Paginated)
-func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.FieldName}}s(ctx context.Context, {{.ParentName | toLowerCaseName}}ID string, pagination models.Pagination, out *[]models.{{.FieldName}}Get) (uint, error) {
+func (s *{{ .AppName | toPascalCase }}Repository) Get{{.ParentName}}{{.RelationFieldName}}s(ctx context.Context, {{.ParentName | toLowerCaseName}}ID string, pagination models.Pagination, out *[]models.{{.FieldName}}Get) (uint, error) {
     {{.ParentName | toInitials}}ID, err := strconv.Atoi({{.ParentName | toLowerCaseName}}ID)
     if err != nil {
         return 0, fmt.Errorf("invalid {{.ParentName | toLowerCaseName}} ID: %v", err)

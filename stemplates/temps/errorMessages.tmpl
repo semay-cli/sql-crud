@@ -1,0 +1,40 @@
+package common
+
+// User-friendly error message templates
+var ErrorMessages = map[string]string{
+	// Validation Errors
+	ErrorCodeInvalidParameter:     "Invalid parameter provided",
+	ErrorCodeInvalidFormat:        "Invalid format for the provided parameter",
+	ErrorCodeMissingRequiredField: "Missing required field",
+	ErrorCodeInvalidValue:         "Invalid value provided",
+	ErrorCodeDuplicateEntry:       "Duplicate entry already exists",
+
+	// Business Logic Errors
+
+
+	// System Errors
+	ErrorCodeDatabaseConnection:  "Database connection failed",
+	ErrorCodeDatabaseQuery:       "Database query failed",
+	ErrorCodeDatabaseTransaction: "Database transaction failed",
+	ErrorCodeServiceUnavailable:  "Service temporarily unavailable",
+	ErrorCodeTimeout:             "Request timed out",
+	ErrorCodeInternalProcessing:  "Internal processing error",
+	ErrorCodeInvalidJSON:         "Invalid JSON format",
+	ErrorCodeInvalidRequest:      "Invalid request format",
+
+	// Authentication Errors
+	ErrorCodeInvalidCredentials: "Invalid credentials provided",
+	ErrorCodeTokenExpired:       "Authentication token has expired",
+	ErrorCodeTokenInvalid:       "Invalid authentication token",
+	ErrorCodePermissionDenied:   "You do not have permission to perform this action",
+	ErrorCodeMissingToken:       "Authentication token is required",
+	ErrorCodeInvalidTokenFormat: "Invalid token format",
+}
+
+// GetUserFriendlyMessage returns the user-friendly message for a given error code
+func GetUserFriendlyMessage(errorCode string) string {
+	if msg, ok := ErrorMessages[errorCode]; ok {
+		return msg
+	}
+	return "An unexpected error occurred"
+}

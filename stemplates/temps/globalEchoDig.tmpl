@@ -462,8 +462,14 @@ func runMigrations(cfg *configs.EnvConfig, appName string) error {
 	if err != nil {
 		return err
 	}
+	ctx := context.Background()
+	err = fw.Migrate(ctx)
+	if err := fw.Repair(ctx); err != nil {
+		return err
+	}
 
-	return fw.Migrate(context.Background())
+	// Retry
+	return fw.Migrate(ctx)
 }
 
 // ---- CLI Flags ----

@@ -1,0 +1,61 @@
+package common
+
+// Error types for categorizing errors
+const (
+	// Validation Errors (400)
+	ErrorTypeValidation = "VALIDATION_ERROR"
+	ErrorTypeBadRequest = "BAD_REQUEST"
+
+	// Business Logic Errors (400-422)
+	ErrorTypeConflict           = "CONFLICT"
+	ErrorTypeForbidden          = "FORBIDDEN"
+	ErrorTypePreconditionFailed = "PRECONDITION_FAILED"
+
+	// Resource Errors (404)
+	ErrorTypeNotFound = "NOT_FOUND"
+
+	// System Errors (500)
+	ErrorTypeInternalError = "INTERNAL_ERROR"
+	ErrorTypeDatabaseError = "DATABASE_ERROR"
+	ErrorTypeServiceError  = "SERVICE_ERROR"
+	ErrorTypeTimeoutError  = "TIMEOUT_ERROR"
+
+	// Authentication/Authorization Errors (401, 403)
+	ErrorTypeUnauthorized            = "UNAUTHORIZED"
+	ErrorTypeInvalidToken            = "INVALID_TOKEN"
+	ErrorTypeInsufficientPermissions = "INSUFFICIENT_PERMISSIONS"
+)
+
+// Error codes for specific errors
+const (
+	// Validation Error Codes
+	ErrorCodeInvalidParameter     = "ERR_VAL_001"
+	ErrorCodeInvalidFormat        = "ERR_VAL_002"
+	ErrorCodeMissingRequiredField = "ERR_VAL_003"
+	ErrorCodeInvalidValue         = "ERR_VAL_004"
+	ErrorCodeDuplicateEntry       = "ERR_VAL_005"
+	ErrorCodeNotFound             = "ERR_VAL_006"
+	ErrorCodeConflict             = "ERR_VAL_007"
+
+	// Business Logic Error Codes
+
+
+	// System Error Codes
+	ErrorCodeInternalError       = "ERR_SYS_001"
+	ErrorCodeDatabaseConnection  = "ERR_SYS_002"
+	ErrorCodeDatabaseQuery       = "ERR_SYS_003"
+	ErrorCodeDatabaseTransaction = "ERR_SYS_004"
+	ErrorCodeServiceUnavailable  = "ERR_SYS_005"
+	ErrorCodeTimeout             = "ERR_SYS_006"
+	ErrorCodeInternalProcessing  = "ERR_SYS_007"
+	ErrorCodeInvalidJSON         = "ERR_SYS_008"
+	ErrorCodeInvalidRequest      = "ERR_SYS_009"
+
+	// Authentication Error Codes
+	ErrorCodeInvalidCredentials = "ERR_AUTH_001"
+	ErrorCodeTokenExpired       = "ERR_AUTH_002"
+	ErrorCodeTokenInvalid       = "ERR_AUTH_003"
+	ErrorCodePermissionDenied   = "ERR_AUTH_004"
+	ErrorCodeMissingToken       = "ERR_AUTH_005"
+	ErrorCodeInvalidTokenFormat = "ERR_AUTH_006"
+)
