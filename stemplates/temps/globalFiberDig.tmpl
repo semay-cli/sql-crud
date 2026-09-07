@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"database/sql"
 	 _ "net/http/pprof"
 
 
@@ -25,6 +26,8 @@ import (
 	"{{.ProjectName}}/database"
 	"{{.ProjectName}}/observe"
 
+    "github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/Flussen/swagger-fiber-v3"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/idempotency"
@@ -373,7 +376,7 @@ func runMigrations(cfg *configs.EnvConfig, appName string) error {
 		flyway.WithSchema(appName),
 
 		flyway.WithLocations(
-			"filesystem:db/migration",
+			fmt.Sprintf("filesystem:db/migration/%s",appName),
 		),
 
 		flyway.WithPlaceholders(map[string]string{

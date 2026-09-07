@@ -15,6 +15,7 @@ func GenerateCommon(data stemplates.Data) {
 	tmplJSONPool := stemplates.LoadTemplate("jsonFiber")
 	tmplQueryBuilder := stemplates.LoadTemplate("querybuilder")
 	tmplQueryBuilderTest := stemplates.LoadTemplate("querybuilder_test")
+	nullHandleScan := stemplates.LoadTemplate("commonScan")
 	err := os.MkdirAll("common", os.ModePerm)
 	if err != nil {
 		panic(err)
@@ -29,6 +30,7 @@ func GenerateCommon(data stemplates.Data) {
 	stemplates.WriteTemplateToFile("common/common_item.go", tmplItem, data)
 	stemplates.WriteTemplateToFile("common/common_slice.go", tmplSlice, data)
 	stemplates.WriteTemplateToFile("common/json.go", tmplJSONPool, data)
+	stemplates.WriteTemplateToFile("common/sql_scan.go", nullHandleScan, data)
 	stemplates.WriteTemplateToFile("common/error_messages.go", tmplErrorMessages, data)
 	stemplates.WriteTemplateToFile("common/error_codes.go", tmplErrorCodes, data)
 	stemplates.WriteTemplateToFile("querybuilder/query_builder.go", tmplQueryBuilder, data)

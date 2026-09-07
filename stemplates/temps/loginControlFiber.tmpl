@@ -57,7 +57,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 	// then validate structure
 	validator := getValidator()
 	defer putValidator(validator)
-	
+
 	if err := validator.Struct(login_request); err != nil {
 		return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
 			Success: false,
@@ -78,7 +78,9 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 		}
 		claims, _ := repo.ParseJWTToken(token)
 		accessString := token
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, 65)
+
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID }, claims.Scopes, claims.Groups,claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  accessString,
 			RefreshToken: refreshString,
@@ -101,7 +103,8 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 			})
 		}
 		claims, _ := repo.ParseJWTToken(newToken)
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, 65)
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups,claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  newToken,
 			RefreshToken: refreshString,

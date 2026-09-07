@@ -1,7 +1,9 @@
 package generate
 
 import (
+	"fmt"
 	"os"
+	"strings"
 
 	"github.com/semay-cli/sql-crud/stemplates"
 )
@@ -14,11 +16,13 @@ func GenerateSQLCModels(data stemplates.Data) {
 	if err := os.MkdirAll("sqlc", os.ModePerm); err != nil {
 		panic("could not create directory")
 	}
-	if err := os.MkdirAll("../db/migration", os.ModePerm); err != nil {
+
+	app_folder_name := strings.ToLower(strings.ReplaceAll(data.AppName, "-", "_"))
+	if err := os.MkdirAll(fmt.Sprintf("../db/migration/%s", app_folder_name), os.ModePerm); err != nil {
 		panic("could not create migration directory")
 	}
 
 	// stemplates.WriteTemplateToFile("sqlc.yaml", tmpl, data)
 	stemplates.WriteTemplateToFile("sqlc/db.go", queryTmpl, data)
-	stemplates.WriteTemplateToFile("../db/migration/V1.00__createschema_first.sql", schemaTmpl, data)
+	stemplates.WriteTemplateToFile(fmt.Sprintf("../db/migration/%s/V1.00__%s_createschema_first.sql", app_folder_name, app_folder_name), schemaTmpl, data)
 }

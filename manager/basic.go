@@ -190,19 +190,23 @@ func handleProjectType(projectType, frame string, cmd *cobra.Command) {
 			stemplates.RenderData.ProjectName = stemplates.ProjectSettings.ProjectName
 			stemplates.RenderData.AppName = appName
 			stemplates.RenderData.AppNames = stemplates.ProjectSettings.AppNames
-
 			generate.GenerateSQLCModels(stemplates.RenderData)
 		}
 	case "login":
 		appName, _ := cmd.Flags().GetString("app")
-		if appName == "" {
-			fmt.Println("login needs app flag")
+		frameWork, _ := cmd.Flags().GetString("frame")
+		if appName == "" && frameWork == "" {
+			fmt.Println("login needs app(your app name inthe project) and framework(fiber/echo) flag")
 		} else {
 			stemplates.RenderData.ProjectName = stemplates.ProjectSettings.ProjectName
 			stemplates.RenderData.AppName = appName
 			stemplates.RenderData.AppNames = stemplates.ProjectSettings.AppNames
+			if frameWork == "fiber" {
 
-			generate.GenerateSSOLogin(stemplates.ProjectSettings)
+				generate.GenerateSSOLoginFiber(stemplates.ProjectSettings)
+			} else {
+				generate.GenerateSSOLogin(stemplates.ProjectSettings)
+			}
 		}
 	case "cron":
 		stemplates.InitProjectJSON()

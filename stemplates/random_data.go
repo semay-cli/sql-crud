@@ -152,6 +152,32 @@ func ToPascalCase(input string) string {
 	return strings.Join(parts, "")
 }
 
+func PascalToSnakeLower(s string) string {
+	var b strings.Builder
+
+	runes := []rune(s)
+
+	for i, r := range runes {
+		if unicode.IsUpper(r) {
+			if i > 0 {
+				prev := runes[i-1]
+
+				// Handle: "HTTPServer" -> "http_server"
+				if unicode.IsLower(prev) ||
+					(i+1 < len(runes) && unicode.IsLower(runes[i+1])) {
+					b.WriteByte('_')
+				}
+			}
+
+			b.WriteRune(unicode.ToLower(r))
+		} else {
+			b.WriteRune(r)
+		}
+	}
+
+	return b.String()
+}
+
 func ToCustomPascalCase(s string) string {
 	// Special handling for completely uppercase strings like UUID
 	if strings.ToUpper(s) == s {
@@ -409,6 +435,7 @@ var FuncMap = template.FuncMap{
 	"formatSliceToString":     formatSliceToString,     // Register format slice to string functionD
 	"toLowerCaseName":         ToLowerCaseName,         // Register format slice to string functionD
 	"toPascalCase":            ToPascalCase,            // Register toPascalCase function
+	"toPascalCaseLower":       PascalToSnakeLower,      // Register PascalToSnakeLower function
 	"toSnakeCase":             PascalToSnake,           // Register PascalToSnake function
 	"pascalToWords":           PascalToWords,           // Register PascalToWords function
 	"snakeToWord":             SnakeToWords,            // Register SnakeToWords function

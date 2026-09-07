@@ -20,6 +20,7 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
             if err := s.DB.WithContext(contx).Where("email = ? AND disabled = ?", email, false).
                 Preload("Groups").
                 Preload("Scopes").
+                Preload("Roles").
                 First(u).Error; err != nil {
                 return "", fmt.Errorf("user not found: %w", err)
             }
@@ -46,8 +47,14 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
             groups[i] = v.Name
         }
 
+        roles := make([]string, len(user.Roles))
+        for i, v := range user.Roles {
+            roles[i] = v.Name
+        }
+
+
         // 6. Create JWT token
-        token, err := s.CreateJWTToken(*user, permissions, groups, 60)
+        token, err := s.CreateJWTToken(*user, permissions, groups, roles, 60)
         if err != nil {
             return "", fmt.Errorf("error creating token: %w", err)
         }
@@ -72,7 +79,7 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) RefreshToken(tokenStrin
 
 	// Here you can add logic to check if the token is close to expiration
 	// and refresh it accordingly. For now, we will just create a new token.
-	newToken, err := s.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, 60)
+	newToken, err := s.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 60)
 	if err != nil {
 		return "", fmt.Errorf("error refreshing token: %w", err)
 	}
@@ -104,6 +111,8 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) GetUserDetails(tokenStr
 		},
 		"groups": claims.Groups,
 		"scopes": claims.Scopes,
+		"roles":  claims.Roles,
+		"app_id": claims.AppID,
 	}
 
 	return userDetails, nil

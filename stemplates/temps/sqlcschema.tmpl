@@ -1,7 +1,7 @@
-{{- $rendered := makeSlice 0 }} 
+{{- $rendered := makeSlice 0 }}
 {{range .Models}}
 -- Create table for {{.TableName}}
-CREATE TABLE {{.LowerName}}s (
+CREATE TABLE {{.Name | toSnakeCase }}s (
     {{ range .Fields}}
     {{- if not (isArray .Type)}}{{.Name | toSnakeCase}} {{.DBType}},
     {{end}}
@@ -11,16 +11,16 @@ CREATE TABLE {{.LowerName}}s (
 );
 
 CREATE INDEX idx_{{.LowerName}}s_created_at_id
-ON {{.LowerName}}s (created_at DESC, id DESC);
+ON {{.Name | toPascalCaseLower }}s (created_at DESC, id DESC);
 
-CREATE TABLE {{.LowerName}}_staging (
+CREATE TABLE {{.Name | toPascalCaseLower }}_staging (
     id BIGSERIAL PRIMARY KEY,
     payload JSONB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_{{.LowerName}}_staging_created_at_id
-ON {{.LowerName}}_staging (created_at DESC, id DESC);
+CREATE INDEX idx_{{.LowerName | toPascalCaseLower }}_staging_created_at_id
+ON {{.Name | toPascalCaseLower }}_staging (created_at DESC, id DESC);
 
 {{- range .Relations }}{{- if .MtM }}{{- if not (inSlice $rendered .TableName) }}
   -- Create many-to-many table for {{.TableName}}

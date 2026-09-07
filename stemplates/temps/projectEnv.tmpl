@@ -3,9 +3,9 @@ BODY_LIMIT=70
 READ_BUFFER_SIZE=40
 RATE_LIMIT_PER_SECOND=5000
 
-PREFORK=true
+PREFORK=false
 # Set PG_BOUNCER=true when Postgres is behind PgBouncer (transaction/statement mode)
-PG_BOUNCER=true
+PG_BOUNCER=false
 # so requests don't queue for a connection. Example: pool_size=300, 8 procs -> PG_POOL_MAX_CONNS=35.
 PG_POOL_MAX_CONNS=16
 PG_POOL_MIN_CONNS=12
@@ -73,7 +73,7 @@ APP_NAME=dev
 #Database config settings
 {{ . | replaceStringCapitalize }}_DB_TYPE=postgres
 {{ . | replaceStringCapitalize }}_PG_SCHEMA={{ . | replaceString }}
-{{ . | replaceStringCapitalize }}_POSTGRES_URI="host=localhost user=bushu password=default@123 dbname=blue_local port=6432 sslmode=disable"
+{{ . | replaceStringCapitalize }}_POSTGRES_URI="host=localhost user=bushu password=default@123 dbname=blue_local port=5432 sslmode=disable"
 #{{ . | replaceStringCapitalize }}_DB_TYPE="sqlite"
 #{{ . | replaceStringCapitalize }}_SQLLITE_URI="{{ . | replaceString}}_blue.db"
 #{{ . | replaceStringCapitalize }}_DB_TYPE="mongodb"

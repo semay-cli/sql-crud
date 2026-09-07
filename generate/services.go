@@ -58,10 +58,14 @@ func GenerateServicesSQLC(data stemplates.Data) {
 	if err := os.MkdirAll("../db/migration", os.ModePerm); err != nil {
 		panic("could not create migration directory")
 	}
+	app_folder_name := strings.ToLower(strings.ReplaceAll(data.AppName, "-", "_"))
+	if err := os.MkdirAll(fmt.Sprintf("../db/migration/%s", app_folder_name), os.ModePerm); err != nil {
+		panic("could not create migration directory")
+	}
 
 	// stemplates.WriteTemplateToFile("sqlc.yaml", tmpl, data)
 	stemplates.WriteTemplateToFile("sqlc/db.go", queryTmpl, data)
-	stemplates.WriteTemplateToFile("../db/migration/schema.sql", schemaTmpl, data)
+	stemplates.WriteTemplateToFile(fmt.Sprintf("../db/migration/%s/schema_%s.sql", app_folder_name, app_folder_name), schemaTmpl, data)
 
 	// create folder if not exists
 	if err := os.MkdirAll("repository", os.ModePerm); err != nil {

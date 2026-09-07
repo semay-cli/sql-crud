@@ -30,7 +30,9 @@ type UserClaim struct {
 	UUID        string   {{.BackTick}}json:"uuid"{{.BackTick}}
 	{{- end}}
 	Groups      []string {{.BackTick}}json:"groups"{{.BackTick}}
+	Roles       []string {{.BackTick}}json:"roles"{{.BackTick}}
 	UserID      int      {{.BackTick}}json:"user_id"{{.BackTick}}
+	AppID     int      {{.BackTick}}json:"app_id"{{.BackTick}}
 }
 
 func (repo *{{ .AuthAppName | toPascalCase }}Repository) PasswordsMatch(hashedPassword, currPassword string) bool {
@@ -42,7 +44,7 @@ func (repo *{{ .AuthAppName | toPascalCase }}Repository) PasswordsMatch(hashedPa
 
 // source of this token encode decode functions
 // https://github.com/gurleensethi/go-jwt-tutorial/blob/main/main.go
-func (repo *{{ .AuthAppName | toPascalCase }}Repository) CreateJWTToken(user models.User, scopes, groups []string, duration int) (string, error) {
+func (repo *{{ .AuthAppName | toPascalCase }}Repository) CreateJWTToken(user models.User, scopes, groups,roles []string, duration int) (string, error) {
 	my_claim := UserClaim{
 		RegisteredClaims: jwt.RegisteredClaims{},
 		Email:            user.Email,
@@ -56,6 +58,8 @@ func (repo *{{ .AuthAppName | toPascalCase }}Repository) CreateJWTToken(user mod
 		UUID:             user.UUID,
 		{{- end }}
 		Groups:           groups,
+		Roles:            roles,
+		AppID:            int(*user.AppID),
 		UserID:           int(user.ID),
 	}
 

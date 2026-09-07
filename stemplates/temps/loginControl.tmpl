@@ -78,7 +78,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
 		}
 		claims, _ := repo.ParseJWTToken(token)
 		accessString := token
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, 65)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  accessString,
 			RefreshToken: refreshString,
@@ -101,7 +101,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
 			})
 		}
 		claims, _ := repo.ParseJWTToken(newToken)
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, 65)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  newToken,
 			RefreshToken: refreshString,
