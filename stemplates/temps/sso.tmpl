@@ -164,6 +164,20 @@
             "db_type": "TEXT NOT NULL UNIQUE"
           },
           {
+            "name": "Provider",
+            "type": "string",
+            "annotation": "gorm:\"not null; default:local;\" json:\"provider,omitempty\"",
+            "curd_flag": "true$false$false$false$false$false",
+            "db_type": "TEXT NOT NULL DEFAULT 'local'"
+          },
+          {
+            "name": "ExternalID",
+            "type": "string",
+            "annotation": "gorm:\"type:string;\" json:\"external_id,omitempty\"",
+            "curd_flag": "true$false$false$false$false$false",
+            "db_type": "TEXT"
+          },
+          {
             "name": "Groups",
             "type": "[]Group",
             "annotation": "gorm:\"many2many:user_groups; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"groups,omitempty\"",

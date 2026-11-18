@@ -1,0 +1,30 @@
+package common
+
+import (
+	"github.com/labstack/echo/v4"
+)
+
+// RequestIDEcho returns the correlation ID stamped by the request-ID
+// middleware, or "-" if none is present.
+func RequestIDEcho(c echo.Context) string {
+	if v, ok := c.Get(RequestIDKey).(string); ok && v != "" {
+		return v
+	}
+	return "-"
+}
+
+// RespondErrorEcho classifies err into an AppError, logs the internal error
+// (never the client-facing message) via the registered ErrorLogger, and
+// writes the safe envelope through the pooled ResponseHTTP envelope.
+func RespondErrorEcho(c echo.Context, err error) error {
+	ae := Classify(err)
+	logInternalError(RequestIDEcho(c), ae)
+
+	resp := GetResponseHTTP()
+	defer PutResponseHTTP(resp)
+	resp.Success = false
+	resp.Message = ae.Message
+	resp.Data = nil
+
+	return c.JSON(ae.HTTPStatus, resp)
+}

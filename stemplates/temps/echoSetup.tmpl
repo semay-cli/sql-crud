@@ -34,6 +34,8 @@ func SetupRoutes(app *echo.Echo,  ctrls *controllers.{{ .AppName | toPascalCase 
 	{{ if eq .AuthAppName .CurrentAppName }}
 	gapp.POST("/login", ctrls.Login).Name = "login"
 	gapp.GET("/user/details", ctrls.GetUserDetails).Name = "user_details"
+	gapp.GET("/login/oauth/:provider/redirect", ctrls.OAuthRedirect).Name = "oauth_redirect"
+	gapp.GET("/login/oauth/:provider/callback", ctrls.OAuthCallback).Name = "oauth_callback"
 	{{- end}}
 
 	{{- range .Models}}

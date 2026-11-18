@@ -2,7 +2,9 @@ package manager
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	stdlog "log"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +18,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+
 
 	{{- range .AppNames}}
 	{{ . | replaceString }}"{{$.ProjectName}}/{{ . }}"
@@ -25,6 +30,7 @@ import (
 	{{- end }}
     flyway "github.com/semay-cli/flyway"
 	"{{.ProjectName}}/cache"
+	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/configs"
 	"{{.ProjectName}}/logs"
 	"{{.ProjectName}}/crons"
@@ -104,6 +110,24 @@ var (
 // ---- Echo Setup ----
 
 func NewEchoApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrace.Tracer, prom *prometheus.Registry) *echo.Echo {
+	// Register the logger used behind every AppError response (see
+	// common/errors.go) once, before any request can be served.
+	common.SetErrorLogger(logger)
+
+	{{- if eq .AuthAppType "sso" }}
+	// Fail fast on a half-configured auth provider instead of surfacing a
+	// confusing error on the first login attempt that reaches it.
+	if err := configs.RequireIf(cfg, cfg.Get("LDAP_HOST") != "", "LDAP_BASE_DN", "LDAP_BIND_DN"); err != nil {
+		logger.Fatal("invalid LDAP configuration:", err)
+	}
+	if err := configs.RequireIf(cfg, cfg.Get("GOOGLE_CLIENT_ID") != "", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL"); err != nil {
+		logger.Fatal("invalid Google OAuth configuration:", err)
+	}
+	if err := configs.RequireIf(cfg, cfg.Get("MICROSOFT_CLIENT_ID") != "", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_REDIRECT_URL"); err != nil {
+		logger.Fatal("invalid Microsoft OAuth configuration:", err)
+	}
+	{{- end }}
+
 	app := echo.New()
 
 	// pooled json serilizers
@@ -111,7 +135,19 @@ func NewEchoApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrace
 
 	app.Logger = logger
 
+	// Safety net for errors that never reach a handler (route not found,
+	// panics converted by Recover()). Handlers should already resolve
+	// their own AppError response via common.RespondErrorEcho - this
+	// only catches what they can't.
+	app.HTTPErrorHandler = func(err error, c echo.Context) {
+		if c.Response().Committed {
+			return
+		}
+		_ = common.RespondErrorEcho(c, err)
+	}
+
 	app.Use(middleware.Recover())
+	app.Use(middleware.Secure())
 	app.Use(FullChainMiddleware(appTracer))
 
 
@@ -350,11 +386,12 @@ func buildContainer() *dig.Container {
 	// Provide {{ . | replaceString }} repository
 	mustProvide(container.Provide(func(in struct {
 		dig.In
-		DB    *database.DBBundle `name:"{{ . | replaceString }}_db"`
-		Cache *cache.CacheService
-		Cfg   *configs.EnvConfig
+		DB     *database.DBBundle `name:"{{ . | replaceString }}_db"`
+		Cache  *cache.CacheService
+		Cfg    *configs.EnvConfig
+		Logger *logs.Logger
 	}) *{{ . | replaceString }}_repo.{{ . | toPascalCase }}Repository  {
-		return {{ . | replaceString }}_repo.InitRepository(in.DB, in.Cache, in.Cfg)
+		return {{ . | replaceString }}_repo.InitRepository(in.DB, in.Cache, in.Cfg, in.Logger)
 	}, dig.Name("{{ . | replaceString }}_repo")))
 
 	{{- end }}
@@ -454,7 +491,7 @@ func runMigrations(cfg *configs.EnvConfig, appName string) error {
 		flyway.WithCallback(
 			flyway.EventBeforeEach,
 			func(ctx context.Context, conn *sql.Conn, info flyway.CallbackInfo) error {
-				log.Println("Running", info.Script)
+				stdlog.Println("Running", info.Script)
 				return nil
 			},
 		),

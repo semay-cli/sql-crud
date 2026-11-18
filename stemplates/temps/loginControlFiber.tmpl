@@ -1,6 +1,8 @@
 package controllers
 
 import (
+    "fmt"
+    "strconv"
     "strings"
 
 	{{- if eq .AuthAppName .CurrentAppName }}
@@ -14,10 +16,13 @@ import (
 {{- if eq .AuthAppName .CurrentAppName }}
 // Login Request for Endpoint
 type LoginPost struct {
-	GrantType string {{.BackTick}}json:"grant_type" validate:"required" example:"authorization_code,refresh_token,token_decode"{{.BackTick}}
+	GrantType string {{.BackTick}}json:"grant_type" validate:"required" example:"authorization_code,refresh_token,token_decode,ldap"{{.BackTick}}
 	Email     string {{.BackTick}}json:"email" validate:"email,min=6,max=32"{{.BackTick}}
 	Password  string {{.BackTick}}json:"password"{{.BackTick}}
 	Token     string {{.BackTick}}json:"token"{{.BackTick}}
+	// AppID optionally targets which App a newly auto-provisioned (LDAP)
+	// user is attached to; falls back to DEFAULT_APP_ID when omitted.
+	AppID     *uint  {{.BackTick}}json:"app_id,omitempty"{{.BackTick}}
 }
 
 // Access token Response
@@ -46,12 +51,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 
 	//first parse request data
 	if err := contx.Bind().Body(&login_request); err != nil {
-
-		return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
-			Success: false,
-			Message: err.Error(),
-			Data:    nil,
-		})
+		return common.RespondError(contx, common.BadRequest(err))
 	}
 
 	// then validate structure
@@ -59,22 +59,14 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 	defer putValidator(validator)
 
 	if err := validator.Struct(login_request); err != nil {
-		return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
-			Success: false,
-			Message: err.Error(),
-			Data:    nil,
-		})
+		return common.RespondError(contx, common.ValidationFailed(err))
 	}
     repo := ctrl.Svc.Repo
 	switch login_request.GrantType {
 	case "authorization_code":
 		token, err := repo.Login(login_request.Email, login_request.Password,contx.Context())
 		if err != nil {
-			return common.SendJSON(contx,fiber.StatusUnauthorized, common.ResponseHTTP[any]{
-				Success: false,
-				Message: err.Error(),
-				Data:    nil,
-			})
+			return common.RespondError(contx, err)
 		}
 		claims, _ := repo.ParseJWTToken(token)
 		accessString := token
@@ -96,11 +88,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 	case "refresh_token":
 		newToken, err := repo.RefreshToken(login_request.Token)
 		if err != nil {
-			return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
-				Success: false,
-				Message: err.Error(),
-				Data:    nil,
-			})
+			return common.RespondError(contx, common.Unauthorized(err))
 		}
 		claims, _ := repo.ParseJWTToken(newToken)
 		appID := uint(claims.AppID)
@@ -118,23 +106,33 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 	case "token_decode":
 		claims, err := repo.DecodeToken(login_request.Token)
 		if err != nil {
-			return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
-				Success: false,
-				Message: err.Error(),
-				Data:    nil,
-			})
+			return common.RespondError(contx, common.Unauthorized(err))
 		}
 		return common.SendJSON(contx,fiber.StatusOK, common.ResponseHTTP[any]{
 			Success: true,
 			Message: "Token decode successful",
 			Data:    claims,
 		})
-	default:
-		return common.SendJSON(contx,fiber.StatusBadRequest, common.ResponseHTTP[any]{
-			Success: false,
-			Message: "Unknown grant type",
-			Data:    nil,
+	case "ldap":
+		token, err := repo.LoginLDAP(contx.Context(), login_request.Email, login_request.Password, login_request.AppID)
+		if err != nil {
+			return common.RespondError(contx, err)
+		}
+		claims, _ := repo.ParseJWTToken(token)
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups, claims.Roles, 65)
+		data := TokenResponse{
+			AccessToken:  token,
+			RefreshToken: refreshString,
+			TokenType:    "Bearer",
+		}
+		return common.SendJSON(contx,fiber.StatusOK, common.ResponseHTTP[any]{
+			Success: true,
+			Message: "Authorization Granted",
+			Data:    data,
 		})
+	default:
+		return common.RespondError(contx, common.BadRequest(fmt.Errorf("unknown grant type: %s", login_request.GrantType)))
 	}
 }
 
@@ -153,10 +151,7 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx fiber.Ct
 func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) GetUserDetails(contx fiber.Ctx) error {
 	authHeader := contx.Get("X-APP-TOKEN")
 	if authHeader == "" {
-		return common.SendJSON(contx,fiber.StatusUnauthorized, common.ResponseHTTP[any]{
-			Success: false,
-			Message: "missing authorization header",
-		})
+		return common.RespondError(contx, common.Unauthorized(fmt.Errorf("missing authorization header")))
 	}
 
 	// Strip "Bearer " from the header
@@ -164,16 +159,98 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) GetUserDetails(contx
 
 	userDetails, err := ctrl.Svc.GetUserDetails(tokenString)
 	if err != nil {
-		return common.SendJSON(contx,fiber.StatusInternalServerError, common.ResponseHTTP[any]{
-			Success: false,
-			Message: err.Error(),
-		})
+		return common.RespondError(contx, common.Unauthorized(err))
 	}
 
 	return common.SendJSON(contx,fiber.StatusOK, common.ResponseHTTP[any]{
 		Success: true,
 		Message: "User details fetched successfully",
 		Data:    userDetails,
+	})
+}
+
+// OAuthRedirect starts the OAuth2/OIDC authorization-code flow for
+// :provider (e.g. "google", "microsoft", or any provider configured via
+// {PROVIDER}_ISSUER_URL). No server-side session is used - CSRF protection
+// comes from a short-lived HMAC-signed state value (see EncodeOAuthState).
+// @Summary Start OAuth login
+// @Description Redirects to the provider's consent screen
+// @Tags Authentication
+// @Param provider path string true "oauth provider" example(google)
+// @Param app_id query int false "App to auto-provision new users into"
+// @Success 302
+// @Failure 400 {object} common.ResponseHTTP[any]{}
+// @Router /{{.CurrentAppName | replaceString}}/login/oauth/{{ "{" }}provider{{ "}" }}/redirect [get]
+func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) OAuthRedirect(contx fiber.Ctx) error {
+	repo := ctrl.Svc.Repo
+	provider := contx.Params("provider")
+
+	var appID *uint
+	if raw := contx.Query("app_id"); raw != "" {
+		if n, err := strconv.ParseUint(raw, 10, 64); err == nil {
+			v := uint(n)
+			appID = &v
+		}
+	}
+
+	state := repo.EncodeOAuthState(appID)
+	redirectURL, err := repo.OAuthRedirectURL(contx.Context(), provider, state)
+	if err != nil {
+		return common.RespondError(contx, common.BadRequest(err))
+	}
+	return contx.Redirect().To(redirectURL)
+}
+
+// OAuthCallback completes the OAuth2/OIDC flow: verifies state, exchanges
+// the authorization code, links/auto-provisions the user by email, and
+// issues a JWT exactly like local/LDAP login. If OAUTH_FRONTEND_REDIRECT_URL
+// is configured the browser is redirected there with the tokens as query
+// parameters; otherwise the tokens are returned as JSON (useful for
+// API-only testing).
+// @Summary Complete OAuth login
+// @Description Exchanges the provider's authorization code for a session
+// @Tags Authentication
+// @Param provider path string true "oauth provider" example(google)
+// @Param code query string true "authorization code"
+// @Param state query string true "signed state from /redirect"
+// @Success 200 {object} common.ResponseHTTP[any]{data=TokenResponse{}}
+// @Failure 401 {object} common.ResponseHTTP[any]{}
+// @Router /{{.CurrentAppName | replaceString}}/login/oauth/{{ "{" }}provider{{ "}" }}/callback [get]
+func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) OAuthCallback(contx fiber.Ctx) error {
+	repo := ctrl.Svc.Repo
+	provider := contx.Params("provider")
+	code := contx.Query("code")
+	state := contx.Query("state")
+
+	appID, err := repo.DecodeOAuthState(state)
+	if err != nil {
+		return common.RespondError(contx, common.Unauthorized(err))
+	}
+
+	token, err := repo.LoginOAuth(contx.Context(), provider, code, appID)
+	if err != nil {
+		return common.RespondError(contx, err)
+	}
+	claims, _ := repo.ParseJWTToken(token)
+	userAppID := uint(claims.AppID)
+	refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &userAppID}, claims.Scopes, claims.Groups, claims.Roles, 65)
+
+	if frontendURL := ctrl.Svc.Cfg.Get("OAUTH_FRONTEND_REDIRECT_URL"); frontendURL != "" {
+		sep := "?"
+		if strings.Contains(frontendURL, "?") {
+			sep = "&"
+		}
+		return contx.Redirect().To(fmt.Sprintf("%s%saccess_token=%s&refresh_token=%s&token_type=Bearer", frontendURL, sep, token, refreshString))
+	}
+
+	return common.SendJSON(contx, fiber.StatusOK, common.ResponseHTTP[any]{
+		Success: true,
+		Message: "Authorization Granted",
+		Data: TokenResponse{
+			AccessToken:  token,
+			RefreshToken: refreshString,
+			TokenType:    "Bearer",
+		},
 	})
 }
 

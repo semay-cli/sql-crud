@@ -60,3 +60,28 @@ func Error(c fiber.Ctx, status int, message string) error {
 		"error":   message,
 	})
 }
+
+// RequestID returns the correlation ID stamped by the request-ID middleware,
+// or "-" if none is present (e.g. called outside a request context).
+func RequestID(c fiber.Ctx) string {
+	if v, ok := c.Locals(RequestIDKey).(string); ok && v != "" {
+		return v
+	}
+	return "-"
+}
+
+// RespondError classifies err into an AppError, logs the internal error
+// (never the client-facing message) via the registered ErrorLogger, and
+// writes the safe envelope through the pooled ResponseHTTP/SendJSON path.
+func RespondError(c fiber.Ctx, err error) error {
+	ae := Classify(err)
+	logInternalError(RequestID(c), ae)
+
+	resp := GetResponseHTTP()
+	defer PutResponseHTTP(resp)
+	resp.Success = false
+	resp.Message = ae.Message
+	resp.Data = nil
+
+	return SendJSON(c, ae.HTTPStatus, resp)
+}

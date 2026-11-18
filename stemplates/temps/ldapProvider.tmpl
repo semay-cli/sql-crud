@@ -1,0 +1,124 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/observe"
+	"github.com/go-ldap/ldap/v3"
+	"go.uber.org/zap"
+)
+
+// LoginLDAP authenticates against an LDAP/Active Directory server: binds
+// with a service account, searches for the user via LDAP_USER_FILTER, then
+// re-binds AS that user with the supplied password to verify credentials -
+// passwords are never compared locally. On success the resolved identity is
+// linked/auto-provisioned to a local User by email (findOrProvisionUser)
+// and a JWT is issued exactly like local login.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) LoginLDAP(ctx context.Context, email, password string, requestedAppID *uint) (string, error) {
+	start := time.Now()
+	fail := func(internal error) (string, error) {
+		observe.RecordAuthAttempt("ldap", "failure")
+		if s.Logger != nil {
+			s.Logger.GetZapLogger().Warn("auth_event",
+				zap.String("provider", "ldap"),
+				zap.String("result", "failure"),
+				zap.String("email", email),
+				zap.Duration("latency", time.Since(start)),
+				zap.Error(internal),
+			)
+		}
+		return "", common.Unauthorized(internal)
+	}
+
+	host := s.Cfg.Get("LDAP_HOST")
+	if host == "" {
+		return fail(fmt.Errorf("LDAP is not configured"))
+	}
+	port := s.Cfg.GetOrDefault("LDAP_PORT", "389")
+	useTLS := s.Cfg.GetOrDefault("LDAP_USE_TLS", "false") == "true"
+	baseDN := s.Cfg.Get("LDAP_BASE_DN")
+	bindDN := s.Cfg.Get("LDAP_BIND_DN")
+	bindPassword := s.Cfg.Get("LDAP_BIND_PASSWORD")
+	userFilter := s.Cfg.GetOrDefault("LDAP_USER_FILTER", "(&(objectClass=person)(mail=%s))")
+	emailAttr := s.Cfg.GetOrDefault("LDAP_EMAIL_ATTR", "mail")
+
+	addr := fmt.Sprintf("%s:%s", host, port)
+	var conn *ldap.Conn
+	var err error
+	if useTLS {
+		conn, err = ldap.DialTLS("tcp", addr, nil)
+	} else {
+		conn, err = ldap.DialURL("ldap://" + addr)
+	}
+	if err != nil {
+		return fail(fmt.Errorf("ldap dial failed: %w", err))
+	}
+	defer conn.Close()
+
+	// 1. Bind as the service account to search for the user.
+	if err := conn.Bind(bindDN, bindPassword); err != nil {
+		return fail(fmt.Errorf("ldap service bind failed: %w", err))
+	}
+
+	filter := fmt.Sprintf(userFilter, ldap.EscapeFilter(email))
+	searchRequest := ldap.NewSearchRequest(
+		baseDN,
+		ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
+		filter,
+		[]string{"dn", emailAttr, "givenName", "sn"},
+		nil,
+	)
+	result, err := conn.Search(searchRequest)
+	if err != nil || len(result.Entries) != 1 {
+		return fail(fmt.Errorf("ldap user lookup failed for %s: %w", email, err))
+	}
+	entry := result.Entries[0]
+
+	// 2. Re-bind as the resolved DN with the supplied password - this IS
+	// the credential check, never compare passwords locally.
+	userConn, err := ldap.DialURL("ldap://" + addr)
+	if err != nil {
+		return fail(fmt.Errorf("ldap dial failed: %w", err))
+	}
+	defer userConn.Close()
+	if err := userConn.Bind(entry.DN, password); err != nil {
+		return fail(fmt.Errorf("ldap credential check failed: %w", err))
+	}
+
+	identity := ExternalIdentity{
+		Email:      entry.GetAttributeValue(emailAttr),
+		FirstName:  entry.GetAttributeValue("givenName"),
+		LastName:   entry.GetAttributeValue("sn"),
+		ExternalID: entry.DN,
+		Provider:   "ldap",
+	}
+	if identity.Email == "" {
+		identity.Email = email
+	}
+
+	user, err := s.findOrProvisionUser(ctx, identity, requestedAppID)
+	if err != nil {
+		return fail(err)
+	}
+
+	scopes, groups, roles := claimNames(user)
+	token, err := s.CreateJWTToken(*user, scopes, groups, roles, 60)
+	if err != nil {
+		return fail(fmt.Errorf("error creating token: %w", err))
+	}
+
+	observe.RecordAuthAttempt("ldap", "success")
+	if s.Logger != nil {
+		s.Logger.GetZapLogger().Info("auth_event",
+			zap.String("provider", "ldap"),
+			zap.String("result", "success"),
+			zap.String("email", identity.Email),
+			zap.Uint("user_id", user.ID),
+			zap.Duration("latency", time.Since(start)),
+		)
+	}
+	return token, nil
+}

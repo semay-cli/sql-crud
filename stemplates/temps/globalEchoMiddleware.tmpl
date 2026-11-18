@@ -4,6 +4,7 @@ package manager
 import (
 	"sync"
 
+	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/observe"
 	"github.com/labstack/echo/v4"
 	oteltrace "go.opentelemetry.io/otel/trace"
@@ -88,6 +89,13 @@ func FullChainMiddleware(appTracer oteltrace.Tracer) echo.MiddlewareFunc {
 
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
+			// Correlation ID: stamp before any bypass so every
+			// response/log line, including auth and error paths,
+			// carries one.
+			reqID := common.NewRequestID()
+			c.Set(common.RequestIDKey, reqID)
+			c.Response().Header().Set(common.RequestIDHeader, reqID)
+
 			path := c.Path()
 
 			// 2. CHECK BYPASS FIRST

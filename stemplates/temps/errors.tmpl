@@ -1,0 +1,131 @@
+package common
+
+import (
+	"database/sql"
+	"errors"
+	"sync/atomic"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/jackc/pgx/v5"
+	"gorm.io/gorm"
+)
+
+// AppError is the single error type controllers/services/repositories should
+// surface to the transport layer. Internal never gets serialized to the
+// client - only Message (already safe/user-facing) does.
+type AppError struct {
+	HTTPStatus int
+	ErrorType  string
+	ErrorCode  string
+	Message    string
+	Internal   error
+}
+
+func (e *AppError) Error() string { return e.Message }
+func (e *AppError) Unwrap() error { return e.Internal }
+
+// NewAppError builds an AppError, defaulting Message to the registered
+// user-friendly message for errCode when one isn't supplied explicitly.
+func NewAppError(status int, errType, errCode string, internal error) *AppError {
+	return &AppError{
+		HTTPStatus: status,
+		ErrorType:  errType,
+		ErrorCode:  errCode,
+		Message:    GetUserFriendlyMessage(errCode),
+		Internal:   internal,
+	}
+}
+
+// WithMessage overrides the default user-facing message (use sparingly -
+// prefer the registered GetUserFriendlyMessage text so responses stay
+// consistent across the API).
+func (e *AppError) WithMessage(msg string) *AppError {
+	e.Message = msg
+	return e
+}
+
+func NotFound(internal error) *AppError {
+	return NewAppError(404, ErrorTypeNotFound, ErrorCodeNotFound, internal)
+}
+
+func Unauthorized(internal error) *AppError {
+	return NewAppError(401, ErrorTypeUnauthorized, ErrorCodeInvalidCredentials, internal)
+}
+
+func Forbidden(internal error) *AppError {
+	return NewAppError(403, ErrorTypeForbidden, ErrorCodePermissionDenied, internal)
+}
+
+func Conflict(internal error) *AppError {
+	return NewAppError(409, ErrorTypeConflict, ErrorCodeConflict, internal)
+}
+
+func ValidationFailed(internal error) *AppError {
+	return NewAppError(400, ErrorTypeValidation, ErrorCodeInvalidParameter, internal)
+}
+
+func BadRequest(internal error) *AppError {
+	return NewAppError(400, ErrorTypeBadRequest, ErrorCodeInvalidRequest, internal)
+}
+
+func Internal(internal error) *AppError {
+	return NewAppError(500, ErrorTypeInternalError, ErrorCodeInternalError, internal)
+}
+
+// Classify maps any error into an *AppError. Errors that are already
+// *AppError pass through unchanged; well-known sentinel errors (gorm's
+// record-not-found, validator field errors) get a sensible classification;
+// everything else becomes a generic Internal error (never leaking raw
+// driver/library error text to clients).
+func Classify(err error) *AppError {
+	if err == nil {
+		return nil
+	}
+
+	var ae *AppError
+	if errors.As(err, &ae) {
+		return ae
+	}
+
+	// The generated repository layer is a mix of GORM (login/JwtSalt flow)
+	// and raw database/sql or pgx scans (SQLC-oriented CRUD) - both
+	// "not found" sentinels need to map to the same 404 AppError.
+	if errors.Is(err, gorm.ErrRecordNotFound) || errors.Is(err, sql.ErrNoRows) || errors.Is(err, pgx.ErrNoRows) {
+		return NotFound(err)
+	}
+
+	var ve validator.ValidationErrors
+	if errors.As(err, &ve) {
+		return ValidationFailed(err)
+	}
+
+	return Internal(err)
+}
+
+// ErrorLogger is satisfied by the generated logs.Logger without that
+// package needing to import common (Go's structural interfaces). It is set
+// once at boot via SetErrorLogger and read on every error response, so it
+// is stored behind an atomic.Value rather than protected by a mutex.
+type ErrorLogger interface {
+	LogError(requestID string, err error, code string, status int)
+}
+
+var errorLoggerHolder atomic.Value
+
+// SetErrorLogger registers the logger used to record the internal error
+// behind every AppError response. Call once during app construction.
+func SetErrorLogger(l ErrorLogger) {
+	errorLoggerHolder.Store(&l)
+}
+
+func logInternalError(requestID string, ae *AppError) {
+	v, _ := errorLoggerHolder.Load().(*ErrorLogger)
+	if v == nil || *v == nil {
+		return
+	}
+	internal := ae.Internal
+	if internal == nil {
+		internal = ae
+	}
+	(*v).LogError(requestID, internal, ae.ErrorCode, ae.HTTPStatus)
+}

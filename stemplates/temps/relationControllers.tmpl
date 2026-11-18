@@ -7,6 +7,7 @@ import (
 	{{- $break_math = true }}
 	{{- end}}
 
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -39,20 +40,13 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller)  Add{{.FieldName}}To{{.Pare
 	// validate path params
 	{{.LowerParentName}}_id := contx.Param("{{.LowerParentName}}_id")
 
-	// initalize resp
-	resp := common.GetResponseHTTP()
-	defer common.PutResponseHTTP(resp)
-
-
 	err := ctrl.Svc.Add{{.ParentName}}To{{.FieldName}}(contx.Request().Context(), {{.LowerParentName}}_id,{{.LowerFieldName}}_id)
 	if err != nil {
-		resp.Message = err.Error()
-		resp.Success = false
-		resp.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp)
+		return common.RespondErrorEcho(contx, err)
 	}
 
-
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
 	resp.Message = "Success Added {{.FieldName}} to  {{.ParentName}}."
 	resp.Success = true
 	resp.Data = nil
@@ -82,21 +76,14 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Delete{{.FieldName}}From{{.
 	// validate path params
 	{{.LowerParentName}}_id := contx.Param("{{.LowerParentName}}_id")
 
-	// initalize resp
-	resp := common.GetResponseHTTP()
-	defer common.PutResponseHTTP(resp)
-
-
-
 	// removing {{.FieldName}}From{{.ParentName}}
 	err := ctrl.Svc.Remove{{ .ParentName}}From{{.FieldName}}(contx.Request().Context(), {{.LowerParentName}}_id,{{.LowerFieldName}}_id)
 	if err != nil {
-		resp.Message = err.Error()
-		resp.Success = false
-		resp.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp)
+		return common.RespondErrorEcho(contx, err)
 	}
 
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
 	resp.Message = "Success Removing {{.FieldName}} to  {{.ParentName}}."
 	resp.Success = true
 	resp.Data = nil
@@ -120,10 +107,6 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Delete{{.FieldName}}From{{.
 func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.ParentName}}s(contx echo.Context) error {
 
 
-	// initalize resp
-	resp_err := common.GetResponseHTTP()
-	defer common.PutResponseHTTP(resp_err)
-
 	//  parsing Query Prameters
 	Page, _ := strconv.Atoi(contx.QueryParam("page"))
 	Limit, _ := strconv.Atoi(contx.QueryParam("size"))
@@ -132,19 +115,13 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 	if rawCursorCreatedAt := contx.QueryParam("cursor_created_at"); rawCursorCreatedAt != "" {
 		parsedCursorCreatedAt, err := time.Parse(time.RFC3339, rawCursorCreatedAt)
 		if err != nil {
-			resp_err.Message = "Invalid cursor_created_at"
-			resp_err.Success = false
-			resp_err.Data = nil
-			return contx.JSON(http.StatusBadRequest, resp_err)
+			return common.RespondErrorEcho(contx, common.BadRequest(err))
 		}
 		cursorCreatedAt = &parsedCursorCreatedAt
 	}
 	//  checking if query parameters  are correct
 	if Page == 0 || Limit == 0 {
-		resp_err.Message = "Not Allowed Params"
-		resp_err.Success = false
-		resp_err.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp_err)
+		return common.RespondErrorEcho(contx, common.BadRequest(errors.New("page and size must be greater than zero")))
 	}
 
 	// validate path params
@@ -168,10 +145,7 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}sOf{{.Pare
 	// get relation items
 	totalCount, err := ctrl.Svc.Get{{.ParentName}}{{.FieldName}}s(contx.Request().Context(),{{.LowerParentName}}_id ,pagination, itemsPtr)
 	if err != nil {
-		resp_err.Message = err.Error()
-		resp_err.Success = false
-		resp_err.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp_err)
+		return common.RespondErrorEcho(contx, err)
 	}
 
 
@@ -210,10 +184,6 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) GetAll{{.FieldName}}sOf{{.P
 	// validate path params
 	{{.LowerParentName}}_id := contx.Param("{{.LowerParentName}}_id")
 
-	// initalize resp
-	resp := common.GetResponseHTTP()
-	defer common.PutResponseHTTP(resp)
-
 	// Ensure it goes back to the pool at the end of the request
 	itemsPtr := models.{{.FieldName}}sPool.Get()
 	defer models.{{.FieldName}}sPool.Put(itemsPtr)
@@ -221,13 +191,12 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) GetAll{{.FieldName}}sOf{{.P
     // Fetch {{.LowerParentName}}s relations from service
 	err := ctrl.Svc.GetAll{{.FieldName}}sFor{{.ParentName}}(contx.Request().Context(),{{.LowerParentName}}_id,itemsPtr)
 	if err != nil {
-		resp.Message = err.Error()
-		resp.Success = false
-		resp.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp)
+		return common.RespondErrorEcho(contx, err)
 	}
 
 	// return value if transaction is sucessfull
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
 	resp.Success = true
 	resp.Message = "Success"
 	resp.Data = itemsPtr
@@ -251,10 +220,6 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}Complement
 	// validate path params
 	{{.LowerParentName}}_id := contx.Param("{{.LowerParentName}}_id")
 
-	// initalize resp
-	resp := common.GetResponseHTTP()
-	defer common.PutResponseHTTP(resp)
-
 	// Ensure it goes back to the pool at the end of the request
 	itemsPtr := models.{{.FieldName}}sPool.Get()
 	defer models.{{.FieldName}}sPool.Put(itemsPtr)
@@ -262,14 +227,13 @@ func (ctrl *{{ .AppName | toPascalCase }}Controller) Get{{.FieldName}}Complement
     // Fetch {{.LowerParentName}}s from service
 	err := ctrl.Svc.GetAll{{.FieldName}}s{{.LowerParentName }}DoesNotHave(contx.Request().Context(),{{.LowerParentName}}_id,itemsPtr)
 	if err != nil {
-		resp.Message = err.Error()
-		resp.Success = false
-		resp.Data = nil
-		return contx.JSON(http.StatusInternalServerError, resp)
+		return common.RespondErrorEcho(contx, err)
 	}
 
 
 	// return value if transaction is sucessfull
+	resp := common.GetResponseHTTP()
+	defer common.PutResponseHTTP(resp)
 	resp.Success = true
 	resp.Message = "Success"
 	resp.Data = itemsPtr

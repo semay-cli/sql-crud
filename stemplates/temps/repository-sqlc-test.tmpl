@@ -31,7 +31,7 @@ func setup{{ .Name }}TestRepo(t *testing.T) (*{{ .AppName | toPascalCase }}Repos
     }
 
     cacheSvc, _ := cache.NewCacheService(cfg)
-    repo := InitRepository(bundle, cacheSvc, cfg)
+    repo := InitRepository(bundle, cacheSvc, cfg, logger)
 
     cleanup := func() {
         os.Unsetenv("{{ .AppName | replaceStringCapitalize }}_DB_TYPE")

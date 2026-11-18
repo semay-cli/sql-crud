@@ -20,6 +20,7 @@ import (
 	{{- end }}
     flyway "github.com/semay-cli/flyway"
 	"{{.ProjectName}}/cache"
+	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/configs"
 	"{{.ProjectName}}/logs"
 	"{{.ProjectName}}/crons"
@@ -30,6 +31,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/Flussen/swagger-fiber-v3"
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"github.com/gofiber/fiber/v3/middleware/idempotency"
 	//"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/gofiber/fiber/v3/middleware/pprof"
@@ -129,10 +131,35 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 			writeBufferSize = v
 		}
 	}
+	// Register the logger used behind every AppError response (see
+	// common/errors.go) once, before any request can be served.
+	common.SetErrorLogger(logger)
+
+	{{- if eq .AuthAppType "sso" }}
+	// Fail fast on a half-configured auth provider instead of surfacing a
+	// confusing error on the first login attempt that reaches it.
+	if err := configs.RequireIf(cfg, cfg.Get("LDAP_HOST") != "", "LDAP_BASE_DN", "LDAP_BIND_DN"); err != nil {
+		logger.Fatal("invalid LDAP configuration:", err)
+	}
+	if err := configs.RequireIf(cfg, cfg.Get("GOOGLE_CLIENT_ID") != "", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URL"); err != nil {
+		logger.Fatal("invalid Google OAuth configuration:", err)
+	}
+	if err := configs.RequireIf(cfg, cfg.Get("MICROSOFT_CLIENT_ID") != "", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_REDIRECT_URL"); err != nil {
+		logger.Fatal("invalid Microsoft OAuth configuration:", err)
+	}
+	{{- end }}
+
 	app := fiber.New(fiber.Config{
 		BodyLimit:       bodyLimit,
 		ReadBufferSize:  readBufferSize,
 		WriteBufferSize: writeBufferSize,
+		// Safety net for errors that never reach a handler (route not
+		// found, body too large, panics converted by recover.New()).
+		// Handlers should already resolve their own AppError response
+		// via common.RespondError - this only catches what they can't.
+		ErrorHandler: func(c fiber.Ctx, err error) error {
+			return common.RespondError(c, err)
+		},
 	})
 
 	// pprof: disable (PPROF_ENABLED=false) for max throughput when benchmarking 150K+ RPS
@@ -142,6 +169,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 
 	// Recovery middleware to catch panics
 	app.Use(recover.New())
+	app.Use(helmet.New())
 	app.Use(FullChainMiddleware(appTracer))
 	app.Use(FiberZapLogger(logger))
 
@@ -163,6 +191,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 	// Prometheus metrics
 	observe.InitProm(prom, cfg)
 	app.Use(observe.HTTPMetricsMiddleware(cfg))
+	observe.RegisterPrometheusEndpoint(app, prom)
 
 
 
@@ -281,11 +310,12 @@ func buildContainer() *dig.Container {
 	// Provide {{ . | replaceString }} repository
 	mustProvide(container.Provide(func(in struct {
 		dig.In
-		DB    *database.DBBundle `name:"{{ . | replaceString }}_db"`
-		Cache *cache.CacheService
-		Cfg   *configs.EnvConfig
+		DB     *database.DBBundle `name:"{{ . | replaceString }}_db"`
+		Cache  *cache.CacheService
+		Cfg    *configs.EnvConfig
+		Logger *logs.Logger
 	}) *{{ . | replaceString }}_repo.{{ . | toPascalCase }}Repository  {
-		return {{ . | replaceString }}_repo.InitRepository(in.DB, in.Cache, in.Cfg)
+		return {{ . | replaceString }}_repo.InitRepository(in.DB, in.Cache, in.Cfg, in.Logger)
 	}, dig.Name("{{ . | replaceString }}_repo")))
 
 	{{- end }}

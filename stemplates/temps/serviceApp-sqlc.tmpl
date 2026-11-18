@@ -15,6 +15,7 @@ import (
 
 	"{{ .ProjectName }}/{{ $.AppName }}/models"
 	"{{ .ProjectName }}/streaming"
+	"{{ .ProjectName }}/common"
 	 "database/sql"
      "github.com/jackc/pgx/v5"
 
@@ -56,7 +57,7 @@ func (s *{{ .AppName | toPascalCase }}Service) Create{{.Name}}(ctx context.Conte
 	    return  s.WithNativeTransaction(ctx, func(tx pgx.Tx) error {
 			err := s.Repo.Create{{.Name}}(ctx, posted_{{.LowerName}}, tx, out)
             if err != nil {
-                return fmt.Errorf("{{.LowerName}} creation failed: %v", err)
+                return fmt.Errorf("{{.LowerName}} creation failed: %w", err)
             }
 			return nil
         })        
@@ -65,7 +66,7 @@ func (s *{{ .AppName | toPascalCase }}Service) Create{{.Name}}(ctx context.Conte
     return  s.WithSqlcTransaction(ctx, func(tx *sql.Tx) error {
         err := s.Repo.Create{{.Name}}(ctx, posted_{{.LowerName}}, tx, out)
         if err != nil {
-            return fmt.Errorf("{{.LowerName}} creation failed: %v", err)
+            return fmt.Errorf("{{.LowerName}} creation failed: %w", err)
         }
         return nil
     })
@@ -76,7 +77,7 @@ func (s *{{ .AppName | toPascalCase }}Service) GetOne{{.Name}}(ctx context.Conte
 
 	err := s.Repo.GetOne{{.Name}}(ctx, id, out)
     if err != nil {
-        return fmt.Errorf("{{.LowerName}} creation failed: %v", err)
+        return fmt.Errorf("{{.LowerName}} fetch failed: %w", err)
     }
 
 	return nil
@@ -87,7 +88,7 @@ func (s *{{ .AppName | toPascalCase }}Service) Get{{.Name}}s(ctx context.Context
 
 	totalCount, err := s.Repo.Get{{.Name}}s(ctx, pagination, searchTerm,out)
     if err != nil {
-        return 0, fmt.Errorf("failed to get {{.LowerName}}s: %v", err)
+        return 0, fmt.Errorf("failed to get {{.LowerName}}s: %w", err)
     }
 	return totalCount, nil
 }
@@ -98,14 +99,14 @@ func (s *{{ .AppName | toPascalCase }}Service) Update{{.Name}}(ctx context.Conte
 
       _, err := strconv.Atoi(id)
     if err != nil {
-        return fmt.Errorf("invalid ID: %v", err)
+        return common.BadRequest(fmt.Errorf("invalid ID: %w", err))
     }
     if s.Repo.NativePool != nil {
         return  s.WithNativeTransaction(ctx, func(tx pgx.Tx) error {
 
             err = s.Repo.Update{{.Name}}(ctx, id , patch_{{.LowerName}}, tx,out)
             if err != nil {
-                return fmt.Errorf("{{.LowerName}} update failed: %v", err)
+                return fmt.Errorf("{{.LowerName}} update failed: %w", err)
             }
             return nil
         })
@@ -114,7 +115,7 @@ func (s *{{ .AppName | toPascalCase }}Service) Update{{.Name}}(ctx context.Conte
 	return  s.WithSqlcTransaction(ctx, func(tx *sql.Tx) error {  
         err = s.Repo.Update{{.Name}}(ctx, id , patch_{{.LowerName}}, tx,out)
         if err != nil {
-            return fmt.Errorf("{{.LowerName}} update failed: %v", err)
+            return fmt.Errorf("{{.LowerName}} update failed: %w", err)
         }
         return nil
     })
@@ -125,12 +126,12 @@ func (s *{{ .AppName | toPascalCase }}Service) Delete{{.Name}}(ctx context.Conte
 
     _, err := strconv.Atoi(id)
     if err != nil {
-        return fmt.Errorf("invalid ID: %v", err)
+        return common.BadRequest(fmt.Errorf("invalid ID: %w", err))
     }
     if s.Repo.NativePool != nil {
         return s.WithNativeTransaction(ctx, func(tx pgx.Tx) error {
             if err := s.Repo.Delete{{.Name}}(ctx, id, tx); err != nil {
-                return fmt.Errorf("{{.LowerName}} deletion failed: %v", err)
+                return fmt.Errorf("{{.LowerName}} deletion failed: %w", err)
             }
             return nil
 	    })
@@ -138,7 +139,7 @@ func (s *{{ .AppName | toPascalCase }}Service) Delete{{.Name}}(ctx context.Conte
 
     return s.WithSqlcTransaction(ctx, func(tx *sql.Tx) error {
         if err := s.Repo.Delete{{.Name}}(ctx, id, tx); err != nil {
-            return fmt.Errorf("{{.LowerName}} deletion failed: %v", err)
+            return fmt.Errorf("{{.LowerName}} deletion failed: %w", err)
         }
         return nil
 	})

@@ -7,8 +7,9 @@ import (
 	"{{ .ProjectName }}/cache"
 	"{{ .ProjectName }}/configs"
 	"{{ .ProjectName }}/database"
+	"{{ .ProjectName }}/logs"
 	"{{ .ProjectName }}/utils"
-	db "{{ .ProjectName }}/{{ .AppName}}/sqlc"	
+	db "{{ .ProjectName }}/{{ .AppName}}/sqlc"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"gorm.io/gorm"
@@ -23,22 +24,23 @@ type {{ .AppName | toPascalCase }}Repository struct {
 	SQLC  *sql.DB
 	DB *gorm.DB
 	Cache *cache.CacheService
-	Queries      *db.Queries 
+	Queries      *db.Queries
 	NativePool   *pgxpool.Pool
 	SnowFlake *utils.Generator
 	Cfg   *configs.EnvConfig
+	Logger *logs.Logger
 	ForeignRegex *regexp.Regexp
     NumberRegex  *regexp.Regexp
 }
 
 
 
-func InitRepository(client *database.DBBundle , cacheService *cache.CacheService, cfg *configs.EnvConfig) *{{ .AppName | toPascalCase }}Repository {
+func InitRepository(client *database.DBBundle , cacheService *cache.CacheService, cfg *configs.EnvConfig, logger *logs.Logger) *{{ .AppName | toPascalCase }}Repository {
 	snowflakeNode, err := utils.NewGenerator() // Node ID can be any number between 0 and 1023
 	if err != nil {
 		panic("Failed to initialize Snowflake node: " + err.Error())
 	}
-	
+
 	return &{{ .AppName | toPascalCase }}Repository{
 		SQLC:         client.SQL,
 		DB:           client.Gorm,
@@ -47,6 +49,7 @@ func InitRepository(client *database.DBBundle , cacheService *cache.CacheService
 		NativePool:   client.PGX,
 		SnowFlake:    snowflakeNode,
 		Cfg:   cfg,
+		Logger: logger,
 	}
 
 }

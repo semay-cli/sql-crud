@@ -90,6 +90,23 @@ func (e *EnvConfig) GetOrDefault(key, defaultValue string) string {
 	return defaultValue
 }
 
+// RequireIf fails fast at boot when a feature is enabled (enabled == true,
+// typically because one of its own keys is set) but its remaining required
+// keys are missing - trading a startup panic for what would otherwise be a
+// confusing failure on the first request that hits the feature (e.g. an
+// OAuth/LDAP login attempt with a half-configured provider).
+func RequireIf(cfg Config, enabled bool, keys ...string) error {
+	if !enabled {
+		return nil
+	}
+	for _, key := range keys {
+		if cfg.Get(key) == "" {
+			return fmt.Errorf("missing required config %q for an enabled feature", key)
+		}
+	}
+	return nil
+}
+
 func (e *EnvConfig) SetEnv(env string) error {
 	if env == "" {
 		return fmt.Errorf("environment cannot be empty")

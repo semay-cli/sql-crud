@@ -280,6 +280,18 @@ func (l *Logger) ErrorS(msg string, fields ...zap.Field) {
 	l.logger.Error(msg, fields...)
 }
 
+// LogError satisfies common.ErrorLogger structurally (no import needed on
+// either side) so RespondError/RespondErrorEcho can log the internal error
+// behind an AppError without the common package depending on zap.
+func (l *Logger) LogError(requestID string, err error, code string, status int) {
+	l.logger.Error("request_error",
+		zap.String("request_id", requestID),
+		zap.String("error_code", code),
+		zap.Int("status", status),
+		zap.Error(err),
+	)
+}
+
 /* ===================== */
 /* Internal Optimized Helpers */
 /* ===================== */

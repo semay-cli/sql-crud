@@ -5,6 +5,7 @@ import (
 	"sync"
 	"strings"
 
+	"{{.ProjectName}}/common"
 	"{{.ProjectName}}/observe"
 	"github.com/gofiber/fiber/v3"
 	oteltrace "go.opentelemetry.io/otel/trace"
@@ -72,6 +73,14 @@ func FullChainMiddleware(appTracer oteltrace.Tracer) fiber.Handler {
 	)
 
 	return func(c fiber.Ctx) error {
+		// ------------------------------------------------------------------
+		// Correlation ID: stamp before any bypass so every response/log
+		// line, including auth and error paths, carries one.
+		// ------------------------------------------------------------------
+		reqID := common.NewRequestID()
+		c.Locals(common.RequestIDKey, reqID)
+		c.Set(common.RequestIDHeader, reqID)
+
 		// ------------------------------------------------------------------
 		// Path lookup
 		// ------------------------------------------------------------------
@@ -162,6 +171,10 @@ func FullChainMiddleware(appTracer oteltrace.Tracer) fiber.Handler {
 
 func FullChainMiddlewareOp(appTracer oteltrace.Tracer) fiber.Handler {
 	return func(c fiber.Ctx) error {
+		reqID := common.NewRequestID()
+		c.Locals(common.RequestIDKey, reqID)
+		c.Set(common.RequestIDHeader, reqID)
+
 		path := c.Path() // Path() is faster than Route().Path for initial checks
 
 		// Fast-path bypass for common infra routes

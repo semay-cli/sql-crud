@@ -8,11 +8,13 @@ var ErrorMessages = map[string]string{
 	ErrorCodeMissingRequiredField: "Missing required field",
 	ErrorCodeInvalidValue:         "Invalid value provided",
 	ErrorCodeDuplicateEntry:       "Duplicate entry already exists",
+	ErrorCodeNotFound:             "The requested resource was not found",
 
 	// Business Logic Errors
-
+	ErrorCodeConflict: "The request could not be completed due to a conflict with the current state of the resource",
 
 	// System Errors
+	ErrorCodeInternalError:       "Something went wrong on our end. Please try again later",
 	ErrorCodeDatabaseConnection:  "Database connection failed",
 	ErrorCodeDatabaseQuery:       "Database query failed",
 	ErrorCodeDatabaseTransaction: "Database transaction failed",

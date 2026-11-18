@@ -186,7 +186,7 @@ func (s *{{ $.AppName | toPascalCase }}Repository) Get{{$.Name}}By{{ $field | ge
 
     query, args, err := qb.ToSql()
     if err != nil {
-        return fmt.Errorf("failed to build SQL: %v", err)
+        return fmt.Errorf("failed to build SQL: %w", err)
     }
 
     // NATIVE POOL BRANCH

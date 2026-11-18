@@ -41,12 +41,41 @@ var (
 		},
 		[]string{"method", "path", "status_code", "service"},
 	)
+
+	authAttempts = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "auth_attempts_total",
+			Help: "Authentication attempts by provider and result",
+		},
+		[]string{"provider", "result"},
+	)
+
+	authFailures = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "auth_failures_total",
+			Help: "Authentication failures by provider",
+		},
+		[]string{"provider"},
+	)
 )
+
+// RecordAuthAttempt records one authentication attempt for provider
+// ("local", "ldap", "google", "microsoft", ...) with result "success" or
+// "failure". Not sampled - auth volume is orders of magnitude lower than
+// CRUD traffic.
+func RecordAuthAttempt(provider, result string) {
+	authAttempts.WithLabelValues(provider, result).Inc()
+	if result != "success" {
+		authFailures.WithLabelValues(provider).Inc()
+	}
+}
 
 func InitProm(prom *prometheus.Registry, cfg *configs.EnvConfig) {
 	prom.MustRegister(cpuUsage)
 	prom.MustRegister(memUsage)
 	prom.MustRegister(httpDuration)
+	prom.MustRegister(authAttempts)
+	prom.MustRegister(authFailures)
 	go collectSystemMetrics(cfg)
 }
 

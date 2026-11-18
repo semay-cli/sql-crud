@@ -8,6 +8,7 @@ import (
 
 	"{{.ProjectName}}/configs"
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/shirou/gopsutil/cpu"
@@ -51,14 +52,41 @@ var (
 		},
 		[]string{"method", "route", "status", "service"},
 	)
+
+	authAttempts = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "auth_attempts_total",
+			Help: "Authentication attempts by provider and result",
+		},
+		[]string{"provider", "result"},
+	)
+
+	authFailures = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "auth_failures_total",
+			Help: "Authentication failures by provider",
+		},
+		[]string{"provider"},
+	)
 )
+
+// RecordAuthAttempt records one authentication attempt for provider
+// ("local", "ldap", "google", "microsoft", ...) with result "success" or
+// "failure". Not sampled - auth volume is orders of magnitude lower than
+// CRUD traffic, unlike HTTPMetricsMiddleware.
+func RecordAuthAttempt(provider, result string) {
+	authAttempts.WithLabelValues(provider, result).Inc()
+	if result != "success" {
+		authFailures.WithLabelValues(provider).Inc()
+	}
+}
 
 //
 // ================= INIT =================
 //
 
 func InitPromDetail(reg *prometheus.Registry, cfg *configs.EnvConfig) {
-	reg.MustRegister(cpuUsage, memUsage, httpDuration)
+	reg.MustRegister(cpuUsage, memUsage, httpDuration, authAttempts, authFailures)
 	go collectSystemMetrics(cfg)
 }
 
@@ -75,7 +103,14 @@ func InitProm(reg *prometheus.Registry, cfg *configs.EnvConfig) {
 		[]string{"method", "route", "status", "service"},
 	)
 
-	reg.MustRegister(httpDuration)
+	reg.MustRegister(httpDuration, authAttempts, authFailures)
+}
+
+// RegisterPrometheusEndpoint mounts a /metrics scrape route on app backed
+// by reg, mirroring the Echo pipeline's observe.RegisterPrometheusEndpoint.
+func RegisterPrometheusEndpoint(app *fiber.App, reg *prometheus.Registry) {
+	h := adaptor.HTTPHandler(promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	app.Get("/metrics", h)
 }
 
 //

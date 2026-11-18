@@ -3,13 +3,37 @@ package repository
 import (
 	"fmt"
 	"context"
+	"time"
 
+	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/observe"
 	"{{.ProjectName}}/{{ .CurrentAppName}}/models"
+	"go.uber.org/zap"
 	)
 
 func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password string,contx context.Context) (string, error) {
+        start := time.Now()
         var user *models.User
         cacheKey := "user:login:" + email
+
+        // Both "no such user" and "wrong password" must return the exact
+        // same AppError - different messages here would let a caller
+        // enumerate valid emails by timing/response differences. Auth
+        // events are logged in full (no sampling) - volume is far lower
+        // than CRUD traffic.
+        invalidCredentials := func(internal error) (string, error) {
+            observe.RecordAuthAttempt("local", "failure")
+            if s.Logger != nil {
+                s.Logger.GetZapLogger().Warn("auth_event",
+                    zap.String("provider", "local"),
+                    zap.String("result", "failure"),
+                    zap.String("email", email),
+                    zap.Duration("latency", time.Since(start)),
+                    zap.Error(internal),
+                )
+            }
+            return "", common.Unauthorized(internal)
+        }
 
         // 1. Try cache first
         if cached, found := s.Cache.Get(cacheKey); found {
@@ -22,7 +46,7 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
                 Preload("Scopes").
                 Preload("Roles").
                 First(u).Error; err != nil {
-                return "", fmt.Errorf("user not found: %w", err)
+                return invalidCredentials(fmt.Errorf("login lookup failed: %w", err))
             }
             user = u
 
@@ -34,7 +58,7 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
 
         // 4. Always verify password
         if !s.PasswordsMatch(user.Password, password) {
-            return "", fmt.Errorf("invalid credentials")
+            return invalidCredentials(fmt.Errorf("password mismatch for user id %d", user.ID))
         }
 
         // 5. Build permissions & groups
@@ -56,9 +80,29 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
         // 6. Create JWT token
         token, err := s.CreateJWTToken(*user, permissions, groups, roles, 60)
         if err != nil {
+            observe.RecordAuthAttempt("local", "failure")
+            if s.Logger != nil {
+                s.Logger.GetZapLogger().Error("auth_event",
+                    zap.String("provider", "local"),
+                    zap.String("result", "failure"),
+                    zap.String("email", email),
+                    zap.Duration("latency", time.Since(start)),
+                    zap.Error(err),
+                )
+            }
             return "", fmt.Errorf("error creating token: %w", err)
         }
 
+        observe.RecordAuthAttempt("local", "success")
+        if s.Logger != nil {
+            s.Logger.GetZapLogger().Info("auth_event",
+                zap.String("provider", "local"),
+                zap.String("result", "success"),
+                zap.String("email", email),
+                zap.Uint("user_id", user.ID),
+                zap.Duration("latency", time.Since(start)),
+            )
+        }
         return token, nil
    }
 

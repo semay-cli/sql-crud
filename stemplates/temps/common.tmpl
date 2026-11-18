@@ -1,6 +1,31 @@
 package common
 
-import "sync"
+import (
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// RequestIDKey is the fiber.Locals/echo.Context key the request-ID
+// middleware stamps and RespondError/RespondErrorEcho read back.
+// RequestIDHeader is the response header carrying the same value to the
+// client, so a caller can correlate a response with server-side logs.
+const (
+	RequestIDKey    = "request_id"
+	RequestIDHeader = "X-Request-ID"
+)
+
+var bootNanos = time.Now().UnixNano()
+var requestSeq uint64
+
+// NewRequestID returns a fast, unique-enough-for-correlation request ID.
+// Not a UUID: a single atomic increment plus a boot-time offset, avoiding
+// crypto/rand or reflection-heavy generators on the request hot path.
+func NewRequestID() string {
+	n := atomic.AddUint64(&requestSeq, 1)
+	return strconv.FormatInt(bootNanos, 36) + "-" + strconv.FormatUint(n, 36)
+}
 
 var (
 	responseHTTPPool = sync.Pool{

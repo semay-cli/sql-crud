@@ -32,6 +32,34 @@ TRACE_SQL_QUERIES="false"
 ###################################################
 KEYCLOAK_BASE_URL=http://localhost:8080
 KEYCLOAK_REALM=somerealm
+
+{{- if eq .AuthAppType "sso" }}
+###################################################
+# LDAP Authentication (leave LDAP_HOST empty to disable)
+###################################################
+LDAP_HOST=
+LDAP_PORT=389
+LDAP_USE_TLS=false
+LDAP_BASE_DN=
+LDAP_BIND_DN=
+LDAP_BIND_PASSWORD=
+LDAP_USER_FILTER=(&(objectClass=person)(mail=%s))
+LDAP_EMAIL_ATTR=mail
+
+###################################################
+# OAuth / OIDC Login (leave a provider's CLIENT_ID empty to disable it)
+###################################################
+STATE_SECRET=change-me-in-prod
+DEFAULT_APP_ID=
+OAUTH_FRONTEND_REDIRECT_URL=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URL=
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
+MICROSOFT_REDIRECT_URL=
+MS_TENANT_ID=common
+{{- end }}
 ###################################################
 # Generic API Client settinggs
 ###################################################

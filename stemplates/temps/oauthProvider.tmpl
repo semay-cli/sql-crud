@@ -1,0 +1,239 @@
+package repository
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/observe"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"go.uber.org/zap"
+	"golang.org/x/oauth2"
+)
+
+// oidcProviderCache avoids re-running OIDC discovery (a network round trip
+// to Google/Microsoft) on every login attempt - it's populated once per
+// provider name for the process lifetime.
+var (
+	oidcProviderCache   sync.Map // provider name -> *oidc.Provider
+	oidcProviderCacheMu sync.Mutex
+)
+
+// oauthIssuerURL maps a provider name to its OIDC discovery issuer. Google
+// and Microsoft are recognized by name (Microsoft needs MS_TENANT_ID for
+// its v2 endpoint); any other name falls back to "{PROVIDER}_ISSUER_URL",
+// so a single code path also covers "any OIDC-compliant provider".
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) oauthIssuerURL(provider string) string {
+	switch provider {
+	case "google":
+		return "https://accounts.google.com"
+	case "microsoft":
+		tenant := s.Cfg.GetOrDefault("MS_TENANT_ID", "common")
+		return fmt.Sprintf("https://login.microsoftonline.com/%s/v2.0", tenant)
+	default:
+		return s.Cfg.Get(strings.ToUpper(provider) + "_ISSUER_URL")
+	}
+}
+
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) oauthProvider(ctx context.Context, provider string) (*oidc.Provider, error) {
+	issuer := s.oauthIssuerURL(provider)
+	if issuer == "" {
+		return nil, fmt.Errorf("unknown or unconfigured OAuth provider %q", provider)
+	}
+
+	if cached, ok := oidcProviderCache.Load(provider); ok {
+		return cached.(*oidc.Provider), nil
+	}
+
+	oidcProviderCacheMu.Lock()
+	defer oidcProviderCacheMu.Unlock()
+	if cached, ok := oidcProviderCache.Load(provider); ok {
+		return cached.(*oidc.Provider), nil
+	}
+
+	p, err := oidc.NewProvider(ctx, issuer)
+	if err != nil {
+		return nil, fmt.Errorf("oidc discovery failed for %s: %w", provider, err)
+	}
+	oidcProviderCache.Store(provider, p)
+	return p, nil
+}
+
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) oauthConfig(ctx context.Context, provider string) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
+	p, err := s.oauthProvider(ctx, provider)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	prefix := strings.ToUpper(provider)
+	clientID := s.Cfg.Get(prefix + "_CLIENT_ID")
+	cfg := &oauth2.Config{
+		ClientID:     clientID,
+		ClientSecret: s.Cfg.Get(prefix + "_CLIENT_SECRET"),
+		RedirectURL:  s.Cfg.Get(prefix + "_REDIRECT_URL"),
+		Endpoint:     p.Endpoint(),
+		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+	}
+	return cfg, p.Verifier(&oidc.Config{ClientID: clientID}), nil
+}
+
+// ---- Signed, stateless CSRF state (no server-side session store) ----
+//
+// A dedicated STATE_SECRET signs this, not JwtSalt: JwtSalt rotates for a
+// different reason (letting long-lived access tokens survive one
+// rotation), and reusing it here would either break in-flight OAuth
+// redirects on rotation or needlessly widen the JWT signing secret's blast
+// radius. STATE_SECRET is a flat env read - cheaper than JwtSalt's
+// cached-but-still-DB-backed lookup on the redirect hot path.
+
+// EncodeOAuthState builds a short-lived (5 minute) HMAC-signed state value
+// carrying an optional target AppID for auto-provisioning.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) EncodeOAuthState(appID *uint) string {
+	payload := struct {
+		Exp   int64 `json:"exp"`
+		AppID *uint `json:"app_id,omitempty"`
+	}{
+		Exp:   time.Now().Add(5 * time.Minute).Unix(),
+		AppID: appID,
+	}
+	raw, _ := json.Marshal(payload)
+	encoded := base64.RawURLEncoding.EncodeToString(raw)
+	return encoded + "." + s.signState(encoded)
+}
+
+// DecodeOAuthState validates the signature and expiry produced by
+// EncodeOAuthState and returns the carried AppID, if any.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) DecodeOAuthState(state string) (*uint, error) {
+	parts := strings.SplitN(state, ".", 2)
+	if len(parts) != 2 {
+		return nil, fmt.Errorf("malformed oauth state")
+	}
+	encoded, sig := parts[0], parts[1]
+	if !hmac.Equal([]byte(sig), []byte(s.signState(encoded))) {
+		return nil, fmt.Errorf("oauth state signature mismatch")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, fmt.Errorf("malformed oauth state payload: %w", err)
+	}
+	var payload struct {
+		Exp   int64 `json:"exp"`
+		AppID *uint `json:"app_id,omitempty"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return nil, fmt.Errorf("malformed oauth state payload: %w", err)
+	}
+	if time.Now().Unix() > payload.Exp {
+		return nil, fmt.Errorf("oauth state expired")
+	}
+	return payload.AppID, nil
+}
+
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) signState(encoded string) string {
+	mac := hmac.New(sha256.New, []byte(s.Cfg.Get("STATE_SECRET")))
+	mac.Write([]byte(encoded))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// OAuthRedirectURL builds the provider consent-screen URL for an
+// already-encoded state value (see EncodeOAuthState).
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) OAuthRedirectURL(ctx context.Context, provider, state string) (string, error) {
+	oauthCfg, _, err := s.oauthConfig(ctx, provider)
+	if err != nil {
+		return "", err
+	}
+	return oauthCfg.AuthCodeURL(state), nil
+}
+
+// LoginOAuth exchanges an authorization code for tokens, verifies the ID
+// token (rejecting unverified emails), and links/auto-provisions a local
+// User by email exactly like LoginLDAP - both converge on the same JWT
+// issuance as local login.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) LoginOAuth(ctx context.Context, provider, code string, requestedAppID *uint) (string, error) {
+	start := time.Now()
+	fail := func(internal error) (string, error) {
+		observe.RecordAuthAttempt(provider, "failure")
+		if s.Logger != nil {
+			s.Logger.GetZapLogger().Warn("auth_event",
+				zap.String("provider", provider),
+				zap.String("result", "failure"),
+				zap.Duration("latency", time.Since(start)),
+				zap.Error(internal),
+			)
+		}
+		return "", common.Unauthorized(internal)
+	}
+
+	oauthCfg, verifier, err := s.oauthConfig(ctx, provider)
+	if err != nil {
+		return fail(err)
+	}
+
+	token, err := oauthCfg.Exchange(ctx, code)
+	if err != nil {
+		return fail(fmt.Errorf("oauth code exchange failed: %w", err))
+	}
+
+	rawIDToken, ok := token.Extra("id_token").(string)
+	if !ok {
+		return fail(fmt.Errorf("oauth response missing id_token"))
+	}
+	idToken, err := verifier.Verify(ctx, rawIDToken)
+	if err != nil {
+		return fail(fmt.Errorf("id token verification failed: %w", err))
+	}
+
+	var claims struct {
+		Email         string `json:"email"`
+		EmailVerified bool   `json:"email_verified"`
+		GivenName     string `json:"given_name"`
+		FamilyName    string `json:"family_name"`
+	}
+	if err := idToken.Claims(&claims); err != nil {
+		return fail(fmt.Errorf("failed to parse id token claims: %w", err))
+	}
+	if claims.Email == "" {
+		return fail(fmt.Errorf("id token missing email claim"))
+	}
+	if !claims.EmailVerified {
+		return fail(fmt.Errorf("email %s is not verified with %s", claims.Email, provider))
+	}
+
+	identity := ExternalIdentity{
+		Email:      claims.Email,
+		FirstName:  claims.GivenName,
+		LastName:   claims.FamilyName,
+		ExternalID: idToken.Subject,
+		Provider:   provider,
+	}
+
+	user, err := s.findOrProvisionUser(ctx, identity, requestedAppID)
+	if err != nil {
+		return fail(err)
+	}
+
+	scopes, groups, roles := claimNames(user)
+	accessToken, err := s.CreateJWTToken(*user, scopes, groups, roles, 60)
+	if err != nil {
+		return fail(fmt.Errorf("error creating token: %w", err))
+	}
+
+	observe.RecordAuthAttempt(provider, "success")
+	if s.Logger != nil {
+		s.Logger.GetZapLogger().Info("auth_event",
+			zap.String("provider", provider),
+			zap.String("result", "success"),
+			zap.String("email", identity.Email),
+			zap.Uint("user_id", user.ID),
+			zap.Duration("latency", time.Since(start)),
+		)
+	}
+	return accessToken, nil
+}

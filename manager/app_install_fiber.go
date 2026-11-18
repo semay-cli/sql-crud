@@ -78,6 +78,7 @@ func InstallSSOhAppFiber(userName, projectName, authAppName string) {
 	generate.GenerateControllersFiber(stemplates.RenderData)
 	generate.GenerateControllerInit(stemplates.RenderData)
 	generate.GenerateSSOLoginFiber(stemplates.ProjectSettings)
+	generate.GenerateAuthProviders(stemplates.ProjectSettings)
 
 	stemplates.ProjectSettings.CurrentAppName = authAppName
 	stemplates.ProjectSettings.AuthAppName = authAppName

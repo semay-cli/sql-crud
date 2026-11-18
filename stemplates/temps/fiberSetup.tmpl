@@ -33,6 +33,8 @@ func SetupRoutes(app *fiber.App,  ctrls *controllers.{{ .AppName | toPascalCase 
 	{{ if eq .AuthAppName .CurrentAppName }}
 	gapp.Post("/login", ctrls.Login).Name("login")
 	gapp.Get("/user/details", ctrls.GetUserDetails).Name("user_details")
+	gapp.Get("/login/oauth/:provider/redirect", ctrls.OAuthRedirect).Name("oauth_redirect")
+	gapp.Get("/login/oauth/:provider/callback", ctrls.OAuthCallback).Name("oauth_callback")
 	{{- end}}
 
 	{{- range .Models}}

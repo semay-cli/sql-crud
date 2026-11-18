@@ -1,0 +1,143 @@
+package repository
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/{{.CurrentAppName}}/models"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// ExternalIdentity is what an external AuthProvider (LDAP, OAuth/OIDC)
+// resolves a successful authentication to. AuthProvider is intentionally
+// small: local password login has a different shape (it requires an
+// existing user rather than auto-provisioning one) and keeps its own
+// Login() method - only the external providers share this interface.
+type ExternalIdentity struct {
+	Email      string
+	FirstName  string
+	LastName   string
+	ExternalID string
+	Provider   string
+}
+
+type AuthProvider interface {
+	Authenticate(ctx context.Context, credentials map[string]string) (ExternalIdentity, error)
+}
+
+// resolveAppID falls back to DEFAULT_APP_ID when a login request didn't
+// specify which App a newly auto-provisioned user should belong to.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) resolveAppID(requested *uint) *uint {
+	if requested != nil {
+		return requested
+	}
+	if v := s.Cfg.Get("DEFAULT_APP_ID"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			u := uint(n)
+			return &u
+		}
+	}
+	return nil
+}
+
+// findOrProvisionUser resolves an ExternalIdentity to a local User row by
+// email, auto-provisioning one on first sight:
+//   - Not found: create with Provider/ExternalID set and an unusable random
+//     password (HashPassword(GenerateRandomString(32))) so local login stays
+//     impossible for this account unless an admin issues a reset.
+//   - Found (local or a different provider): update Provider/ExternalID to
+//     the most-recent successful external method without disabling local
+//     password login - the simplest policy consistent with "auto-provision
+//     + link by email", and reversible via the standard CRUD API since
+//     these are ordinary columns an admin can see and reset.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) findOrProvisionUser(ctx context.Context, identity ExternalIdentity, requestedAppID *uint) (*models.User, error) {
+	appID := s.resolveAppID(requestedAppID)
+
+	var user models.User
+	err := s.DB.WithContext(ctx).Where("email = ?", identity.Email).
+		Preload("Groups").Preload("Scopes").Preload("Roles").
+		First(&user).Error
+
+	if err == nil {
+		if user.Disabled != nil && *user.Disabled {
+			return nil, fmt.Errorf("user %s is disabled", identity.Email)
+		}
+		if user.Provider != identity.Provider || user.ExternalID != identity.ExternalID {
+			if err := s.DB.WithContext(ctx).Model(&user).
+				Updates(map[string]any{"provider": identity.Provider, "external_id": identity.ExternalID}).Error; err != nil {
+				return nil, fmt.Errorf("failed to update linked provider: %w", err)
+			}
+			user.Provider = identity.Provider
+			user.ExternalID = identity.ExternalID
+		}
+		s.Cache.Delete("user:login:" + user.Email)
+		return &user, nil
+	}
+
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("user lookup failed: %w", err)
+	}
+
+	if appID == nil {
+		return nil, fmt.Errorf("cannot auto-provision %s login for %s: no App configured (set DEFAULT_APP_ID or pass app_id)", identity.Provider, identity.Email)
+	}
+
+	randomPassword, err := models.GenerateRandomString(32)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate placeholder credential: %w", err)
+	}
+	hashed, err := models.HashPassword(randomPassword)
+	if err != nil {
+		return nil, fmt.Errorf("failed to hash placeholder credential: %w", err)
+	}
+	newUUID, err := uuid.NewV7()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate user uuid: %w", err)
+	}
+
+	newUser := models.User{
+		Email:          identity.Email,
+		FirstName:      identity.FirstName,
+		LastName:       identity.LastName,
+		Username:       identity.Email,
+		Password:       hashed,
+		UUID:           newUUID.String(),
+		Disabled:       boolPtr(false),
+		ForceChange:    boolPtr(false),
+		Provider:       identity.Provider,
+		ExternalID:     identity.ExternalID,
+		AppID:          appID,
+		DateRegistered: timePtr(time.Now()),
+		LastLogin:      timePtr(time.Now()),
+	}
+
+	if err := s.DB.WithContext(ctx).Create(&newUser).Error; err != nil {
+		return nil, common.Conflict(fmt.Errorf("failed to auto-provision user %s: %w", identity.Email, err))
+	}
+
+	return &newUser, nil
+}
+
+// claimNames extracts the flat Scope/Group/Role name slices CreateJWTToken
+// expects - shared by every login path (local, LDAP, OAuth) so the JWT
+// claim shape stays identical regardless of how the user authenticated.
+func claimNames(user *models.User) (scopes, groups, roles []string) {
+	scopes = make([]string, len(user.Scopes))
+	for i, v := range user.Scopes {
+		scopes[i] = v.Name
+	}
+	groups = make([]string, len(user.Groups))
+	for i, v := range user.Groups {
+		groups[i] = v.Name
+	}
+	roles = make([]string, len(user.Roles))
+	for i, v := range user.Roles {
+		roles[i] = v.Name
+	}
+	return
+}
