@@ -17,12 +17,18 @@ import (
 {{- if eq .AuthAppName .CurrentAppName }}
 // Login Request for Endpoint
 type LoginPost struct {
-	GrantType string {{.BackTick}}json:"grant_type" validate:"required" example:"authorization_code,refresh_token,token_decode,ldap"{{.BackTick}}
+	GrantType string {{.BackTick}}json:"grant_type" validate:"required" example:"authorization_code,refresh_token,token_decode,ldap,client_credentials"{{.BackTick}}
 	Email     string {{.BackTick}}json:"email" validate:"email,min=6,max=32"{{.BackTick}}
 	Password  string {{.BackTick}}json:"password"{{.BackTick}}
 	Token     string {{.BackTick}}json:"token"{{.BackTick}}
-	// AppID optionally targets which App a newly auto-provisioned (LDAP)
-	// user is attached to; falls back to DEFAULT_APP_ID when omitted.
+	// ClientID + ClientSecret authenticate a registered Client (the
+	// client_credentials grant), the Keycloak-style machine-to-machine flow.
+	ClientID     string {{.BackTick}}json:"client_id,omitempty"{{.BackTick}}
+	ClientSecret string {{.BackTick}}json:"client_secret,omitempty"{{.BackTick}}
+	// AppID targets the realm (App) the login is scoped to. When set, the
+	// user/client must belong to that realm; when omitted, login is global
+	// (backward-compatible with the admin UI). For LDAP/OAuth it also selects
+	// which realm a newly auto-provisioned user is attached to.
 	AppID     *uint  {{.BackTick}}json:"app_id,omitempty"{{.BackTick}}
 }
 
@@ -64,13 +70,14 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
     repo := ctrl.Svc.Repo
 	switch login_request.GrantType {
 	case "authorization_code":
-		token, err := repo.Login(login_request.Email, login_request.Password,contx.Request().Context())
+		token, err := repo.Login(login_request.Email, login_request.Password, login_request.AppID, contx.Request().Context())
 		if err != nil {
 			return common.RespondErrorEcho(contx, err)
 		}
 		claims, _ := repo.ParseJWTToken(token)
 		accessString := token
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 65)
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups, claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  accessString,
 			RefreshToken: refreshString,
@@ -89,7 +96,8 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
 			return common.RespondErrorEcho(contx, common.Unauthorized(err))
 		}
 		claims, _ := repo.ParseJWTToken(newToken)
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 65)
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups, claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  newToken,
 			RefreshToken: refreshString,
@@ -116,7 +124,8 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
 			return common.RespondErrorEcho(contx, err)
 		}
 		claims, _ := repo.ParseJWTToken(token)
-		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 65)
+		appID := uint(claims.AppID)
+		refreshString, _ := repo.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups, claims.Roles, 65)
 		data := TokenResponse{
 			AccessToken:  token,
 			RefreshToken: refreshString,
@@ -125,6 +134,25 @@ func (ctrl *{{ .CurrentAppName | toPascalCase }}Controller) Login(contx echo.Con
 		return contx.JSON(http.StatusAccepted, common.ResponseHTTP[any]{
 			Success: true,
 			Message: "Authorization Granted",
+			Data:    data,
+		})
+	case "client_credentials":
+		// Keycloak-style machine-to-machine auth: a registered Client
+		// authenticates with client_id + client_secret within a realm
+		// (app_id) and receives a token carrying the client's Scope/Group.
+		// No refresh token is issued for this grant.
+		token, err := repo.ClientCredentials(contx.Request().Context(), login_request.ClientID, login_request.ClientSecret, login_request.AppID)
+		if err != nil {
+			return common.RespondErrorEcho(contx, err)
+		}
+		data := TokenResponse{
+			AccessToken:  token,
+			RefreshToken: "",
+			TokenType:    "Bearer",
+		}
+		return contx.JSON(http.StatusAccepted, common.ResponseHTTP[any]{
+			Success: true,
+			Message: "Client Authorization Granted",
 			Data:    data,
 		})
 	default:

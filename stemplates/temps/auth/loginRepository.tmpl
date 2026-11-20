@@ -3,6 +3,7 @@ package repository
 import (
 	"fmt"
 	"context"
+	"crypto/subtle"
 	"time"
 
 	"{{.ProjectName}}/common"
@@ -11,10 +12,16 @@ import (
 	"go.uber.org/zap"
 	)
 
-func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password string,contx context.Context) (string, error) {
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password string, realmID *uint, contx context.Context) (string, error) {
         start := time.Now()
         var user *models.User
+        // Include the realm (AppID) in the cache key so a user cached for one
+        // realm is never returned for another. When realmID is nil the login
+        // stays global (backward-compatible with the admin UI).
         cacheKey := "user:login:" + email
+        if realmID != nil {
+                cacheKey = fmt.Sprintf("user:login:%s:%d", email, *realmID)
+        }
 
         // Both "no such user" and "wrong password" must return the exact
         // same AppError - different messages here would let a caller
@@ -39,9 +46,13 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) Login(email, password s
         if cached, found := s.Cache.Get(cacheKey); found {
             user = cached.(*models.User)
         } else {
-            // 2. Fetch from DB if not in cache
+            // 2. Fetch from DB if not in cache, scoped to the realm when set
             u := &models.User{}
-            if err := s.DB.WithContext(contx).Where("email = ? AND disabled = ?", email, false).
+            q := s.DB.WithContext(contx).Where("email = ? AND disabled = ?", email, false)
+            if realmID != nil {
+                q = q.Where("app_id = ?", *realmID)
+            }
+            if err := q.
                 Preload("Groups").
                 Preload("Scopes").
                 Preload("Roles").
@@ -123,7 +134,8 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) RefreshToken(tokenStrin
 
 	// Here you can add logic to check if the token is close to expiration
 	// and refresh it accordingly. For now, we will just create a new token.
-	newToken, err := s.CreateJWTToken(models.User{ID: uint(claims.UserID)}, claims.Scopes, claims.Groups, claims.Roles, 60)
+	appID := uint(claims.AppID)
+	newToken, err := s.CreateJWTToken(models.User{ID: uint(claims.UserID), AppID: &appID}, claims.Scopes, claims.Groups, claims.Roles, 60)
 	if err != nil {
 		return "", fmt.Errorf("error refreshing token: %w", err)
 	}
@@ -160,4 +172,97 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) GetUserDetails(tokenStr
 	}
 
 	return userDetails, nil
+}
+
+// ClientCredentials implements the OAuth2 client_credentials grant: a
+// registered Client authenticates with its Name (client_id) + ClientSecret
+// within a realm (App) and receives a token carrying the client's Scope and
+// Group. This is the Keycloak-style machine-to-machine flow where an App
+// (realm) owns its Clients. The secret is compared in constant time.
+// NOTE: store the ClientSecret hashed in production (e.g. with
+// models.HashPassword) the way user passwords are hashed; this generated
+// starter compares it verbatim for simplicity.
+func (s *{{ .CurrentAppName | toPascalCase }}Repository) ClientCredentials(ctx context.Context, clientID, clientSecret string, realmID *uint) (string, error) {
+	start := time.Now()
+	fail := func(internal error) (string, error) {
+		observe.RecordAuthAttempt("client", "failure")
+		if s.Logger != nil {
+			s.Logger.GetZapLogger().Warn("auth_event",
+				zap.String("provider", "client"),
+				zap.String("result", "failure"),
+				zap.String("client_id", clientID),
+				zap.Duration("latency", time.Since(start)),
+				zap.Error(internal),
+			)
+		}
+		return "", common.Unauthorized(internal)
+	}
+
+	if clientID == "" || clientSecret == "" {
+		return fail(fmt.Errorf("client credentials require client_id and client_secret"))
+	}
+
+	q := s.DB.WithContext(ctx).Where("name = ? AND active = ?", clientID, true)
+	if realmID != nil {
+		q = q.Where("app_id = ?", *realmID)
+	}
+
+	var client models.Client
+	if err := q.First(&client).Error; err != nil {
+		return fail(fmt.Errorf("client lookup failed: %w", err))
+	}
+	if client.ClientSecret == "" || subtle.ConstantTimeCompare([]byte(client.ClientSecret), []byte(clientSecret)) != 1 {
+		return fail(fmt.Errorf("client credential check failed for %s", clientID))
+	}
+
+	// A client must belong to a realm (Keycloak clients live in a realm).
+	// Prefer the client's own AppID, then the requested realm.
+	realm := client.AppID
+	if realm == nil {
+		realm = realmID
+	}
+	if realm == nil {
+		return fail(fmt.Errorf("client %s is not bound to a realm (AppID) and no app_id was supplied", clientID))
+	}
+
+	scopes := []string{}
+	if client.ScopeId != nil {
+		var scope models.Scope
+		if err := s.DB.WithContext(ctx).First(&scope, *client.ScopeId).Error; err == nil {
+			scopes = append(scopes, scope.Name)
+		}
+	}
+	groups := []string{}
+	if client.GroupId != nil {
+		var group models.Group
+		if err := s.DB.WithContext(ctx).First(&group, *client.GroupId).Error; err == nil {
+			groups = append(groups, group.Name)
+		}
+	}
+
+	// Service-account subject: UserID 0 distinguishes a client token from a
+	// user token; AppID stamps the realm; Email carries the client id for
+	// traceability.
+	saUser := models.User{
+		ID:    0,
+		Email: clientID + "@client",
+		AppID: realm,
+	}
+
+	token, err := s.CreateJWTToken(saUser, scopes, groups, []string{}, 60)
+	if err != nil {
+		return fail(fmt.Errorf("error creating token: %w", err))
+	}
+
+	observe.RecordAuthAttempt("client", "success")
+	if s.Logger != nil {
+		s.Logger.GetZapLogger().Info("auth_event",
+			zap.String("provider", "client"),
+			zap.String("result", "success"),
+			zap.String("client_id", clientID),
+			zap.Uint("client_db_id", client.ID),
+			zap.Duration("latency", time.Since(start)),
+		)
+	}
+	return token, nil
 }

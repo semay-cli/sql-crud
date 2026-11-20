@@ -6,10 +6,18 @@ import (
 	"{{.ProjectName}}/{{ .CurrentAppName}}/repository"
 	)
 
-func (s *{{ .CurrentAppName | toPascalCase }}Service) Login(email, password string, ctx context.Context) (string, error) {
-	token, err := s.Repo.Login(email, password, ctx)
+func (s *{{ .CurrentAppName | toPascalCase }}Service) Login(email, password string, realmID *uint, ctx context.Context) (string, error) {
+	token, err := s.Repo.Login(email, password, realmID, ctx)
     if err != nil {
         return "", fmt.Errorf("login failed: %w", err)
+    }
+	return token, nil
+}
+
+func (s *{{ .CurrentAppName | toPascalCase }}Service) ClientCredentials(ctx context.Context, clientID, clientSecret string, realmID *uint) (string, error) {
+	token, err := s.Repo.ClientCredentials(ctx, clientID, clientSecret, realmID)
+    if err != nil {
+        return "", fmt.Errorf("client credentials failed: %w", err)
     }
 	return token, nil
 }

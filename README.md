@@ -2,7 +2,7 @@
 
 `sql-crud` is a Go CLI for scaffolding modular SQL backend projects from JSON metadata. It generates application structure, models, SQLC/GORM-oriented service layers, Echo or Fiber controllers, database wiring, caching helpers, observability setup, migrations, Swagger docs, and an optional SSO admin UI.
 
-The current CLI is implemented with Cobra in the `manager` package. Templates are embedded from `stemplates/temps/*.tmpl` and rendered through the `stemplates` package.
+The current CLI is implemented with Cobra in the `manager` package. Templates are embedded from the `stemplates/temps/` tree (organized into domain subdirectories) and rendered through the `stemplates` package.
 
 ## Features
 
@@ -233,7 +233,7 @@ Important behavior:
 
 The `stemplates` package owns template data and rendering.
 
-- `TemplateFS` embeds `stemplates/temps/*.tmpl`.
+- `TemplateFS` embeds the whole `stemplates/temps/` tree via `//go:embed temps`. Templates are grouped into domain subdirectories (`core`, `config`, `database`, `models`, `services`, `controllers`, `framework/echo`, `framework/fiber`, `observability`, `logging`, `common`, `streaming`, `auth`, `apiclient`, `pages`, `test`, `deploy`, `utils`). `LoadTemplate` resolves a template by its file stem regardless of subdirectory via a name→path index built at package init.
 - `LoadTemplate` loads templates with the shared function map.
 - `WriteTemplateToFile*` functions render project, app, model, and relationship templates.
 - `LoadData` decodes app `config.json` into `RenderData`.

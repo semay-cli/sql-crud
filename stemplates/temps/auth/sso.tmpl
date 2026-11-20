@@ -6,7 +6,7 @@
         "name": "App",
         "search_fields": ["name", "description","active$exact$boolean"],
         "get_one_fields": ["name","uuid"],
-        "rln_model": ["Group$otm","Role$otm","User$otm"],
+        "rln_model": ["Group$otm","Role$otm","User$otm","Client$otm"],
         "fields": [
           {
             "name": "ID",
@@ -197,6 +197,70 @@
             "annotation": "gorm:\"many2many:user_roles; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"roles,omitempty\"",
             "curd_flag": "false$false$false$false$false$true",
             "db_type": "None"
+          },
+          {
+            "name": "AppID",
+            "type": "*uint",
+            "annotation": "gorm:\"foreignkey:AppID OnDelete:SET NULL\" json:\"app_id,omitempty\" swaggertype:\"number\"",
+            "curd_flag": "true$true$false$false$true$false",
+            "db_type": "INTEGER REFERENCES apps(id) ON DELETE SET NULL"
+          }
+        ]
+      },
+      {
+        "name": "Client",
+        "search_fields": ["name", "description","active$exact$boolean"],
+        "get_one_fields" : ["name"],
+        "rln_model": [],
+        "fields": [
+          {
+            "name": "ID",
+            "type": "uint",
+            "annotation": "gorm:\"primaryKey;autoIncrement:true\" json:\"id,omitempty\"",
+            "curd_flag": "true$false$false$true$false$false",
+            "db_type": "SERIAL PRIMARY KEY"
+          },
+          {
+            "name": "Name",
+            "type": "string",
+            "annotation": "gorm:\"not null; unique;\" json:\"name,omitempty\"",
+            "curd_flag": "true$true$true$true$false$false",
+            "db_type" : "TEXT NOT NULL UNIQUE"
+          },
+          {
+            "name": "ClientSecret",
+            "type": "string",
+            "annotation": "gorm:\"not null;\" json:\"client_secret,omitempty\"",
+            "curd_flag": "false$true$true$false$false$false",
+            "db_type" : "TEXT NOT NULL"
+          },
+          {
+            "name": "Description",
+            "type": "string",
+            "annotation": "gorm:\"not null; \" json:\"description,omitempty\"",
+            "curd_flag": "true$true$true$true$false$false",
+            "db_type" : "TEXT NOT NULL"
+          },
+          {
+            "name": "Active",
+            "type": "bool",
+            "annotation": "gorm:\"default:true; constraint:not null;\" json:\"active\"",
+            "curd_flag": "true$true$true$true$false$false",
+            "db_type" : "BOOLEAN NOT NULL DEFAULT TRUE"
+          },
+          {
+            "name": "ScopeId",
+            "type": "*uint",
+            "annotation": "gorm:\"foreignkey:ScopeId OnDelete:SET NULL\" json:\"scope_id,omitempty\" swaggertype:\"number\"",
+            "curd_flag": "true$true$false$false$true$false",
+            "db_type": "INTEGER REFERENCES scopes(id) ON DELETE SET NULL"
+          },
+          {
+            "name": "GroupId",
+            "type": "*uint",
+            "annotation": "gorm:\"foreignkey:GroupId OnDelete:SET NULL\" json:\"group_id,omitempty\" swaggertype:\"number\"",
+            "curd_flag": "true$true$false$false$true$false",
+            "db_type": "INTEGER REFERENCES groups(id) ON DELETE SET NULL"
           },
           {
             "name": "AppID",
