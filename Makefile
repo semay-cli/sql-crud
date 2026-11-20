@@ -1,4 +1,4 @@
-BINARY := scrud
+BINARY := scrud-v2
 #CMD    := ./cmd/scrud
 
 .PHONY: build test race vet fmt clean

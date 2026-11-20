@@ -11,14 +11,14 @@ import (
 	"time"
 )
 
-//go:embed temps
-//
 // The templates are organized into domain subdirectories under temps/
 // (core, config, database, models, services, controllers, framework/echo,
 // framework/fiber, observability, logging, common, streaming, auth,
 // apiclient, pages, test, deploy, utils). Embedding the whole tree lets the
 // layout scale without a per-directory embed directive; LoadTemplate resolves
 // a base name to its file anywhere in the tree via templatePaths.
+//
+//go:embed temps
 var TemplateFS embed.FS
 
 // templatePaths maps a template's base name (the file stem before ".tmpl")
