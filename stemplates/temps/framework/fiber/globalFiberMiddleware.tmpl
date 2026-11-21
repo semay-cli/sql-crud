@@ -92,9 +92,12 @@ func FullChainMiddleware(appTracer oteltrace.Tracer) fiber.Handler {
 		// ------------------------------------------------------------------
 		// Bypass login/stats
 		// ------------------------------------------------------------------
-		if path == "/api/v1/blue_auth/login" || path == "/api/v1/blue_auth/stats" {
-			return c.Next()
-		}
+        if path == "/api/v1/blue_admin/login" ||
+                path == "/api/v1/blue_admin/stats" ||
+                strings.HasPrefix(path, "/blue_admin/docs/") ||
+                strings.HasPrefix(path, "/adm") {
+                return c.Next()
+            }
 
 		// ------------------------------------------------------------------
 		// Borrow AppContext

@@ -72,9 +72,9 @@ var (
 
 				/// starting shceduled tasks
 				if !fiber.IsChild() {
-					go func() {
-						log.Println(http.ListenAndServe("localhost:6060", nil))
-					}()
+					//go func() {
+					//	log.Println(http.ListenAndServe("localhost:6060", nil))
+					//}()
 					deps.Scheduler.Start()
 				}
 				// run flyway migrations
@@ -406,7 +406,7 @@ func runMigrations(cfg *configs.EnvConfig, appName string) error {
 		flyway.WithSchema(appName),
 
 		flyway.WithLocations(
-			fmt.Sprintf("filesystem:db/migration/%s",appName),
+			fmt.Sprintf("filesystem:internal/modules/db/migration/%s", appName),
 		),
 
 		flyway.WithPlaceholders(map[string]string{
