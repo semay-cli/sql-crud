@@ -5,8 +5,8 @@ import (
     "fmt"
     "strconv"
     "database/sql"
-    "{{ .ProjectName }}/{{ .AppName }}/models"
-    "{{ .ProjectName }}/querybuilder"
+    "{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+    "{{.ProjectName}}/internal/platform/querybuilder"
     "github.com/jackc/pgx/v5"
 )
 

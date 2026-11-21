@@ -2,7 +2,10 @@ package manager
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"github.com/semay-cli/sql-crud/generate"
 	"github.com/semay-cli/sql-crud/stemplates"
@@ -57,12 +60,15 @@ var (
 
 func runSwagInitForApps() {
 	stemplates.InitProjectJSON()
-	// swag init --generalInfo setup.go --output  blue-auth/docs --dir=blue-auth,common
 	for _, appName := range stemplates.ProjectSettings.AppNames {
-		dirArg := fmt.Sprintf("%s,common", appName)
-		outputDir := fmt.Sprintf("%s/docs", appName)
+		appSlug := strings.ReplaceAll(appName, "-", "_")
+		appDir := filepath.Join("internal", "modules", appSlug)
+		if _, err := os.Stat(appDir); os.IsNotExist(err) {
+			appDir = appName // legacy layout
+		}
+		dirArg := fmt.Sprintf("%s,internal/platform/common", appDir)
+		outputDir := filepath.Join(appDir, "docs")
 
-		// Prepare the swag init command
 		cmd := exec.Command(
 			"swag", "init",
 			"--generalInfo", "setup.go",
@@ -71,7 +77,6 @@ func runSwagInitForApps() {
 		)
 		fmt.Printf("Running: swag init --generalInfo setup.go --output %s --dir %s\n", outputDir, dirArg)
 
-		// Run the command and handle errors
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Error generating swagger for app '%s': %v\n", appName, err)
 		} else {

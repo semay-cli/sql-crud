@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"{{.ProjectName}}/common"
-	"{{.ProjectName}}/{{.CurrentAppName}}/models"
+	"{{.ProjectName}}/internal/platform/common"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )

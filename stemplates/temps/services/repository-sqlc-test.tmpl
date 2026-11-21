@@ -5,13 +5,12 @@ import (
     "fmt"
     "os"
     "testing"
-    "strconv"
 
-    "{{ .ProjectName }}/{{ .AppName }}/models"
-    "{{ .ProjectName }}/cache"
+    "{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+    "{{.ProjectName}}/internal/platform/cache"
     "{{ .ProjectName }}/configs"
-    "{{ .ProjectName }}/database"
-    "{{ .ProjectName }}/logs"
+    "{{.ProjectName}}/internal/platform/database"
+    "{{.ProjectName}}/internal/platform/logs"
 )
 
 func setup{{ .Name }}TestRepo(t *testing.T) (*{{ .AppName | toPascalCase }}Repository, func()) {
@@ -58,11 +57,14 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
     {{- else if eq .Type "time.Time" }}
     {{ .LowerName }}Val := {{ randomTime | printf "%q" }}
     {{- else if .ForeignKeyModel }}
-    {{ .LowerName }}Val := uint64Ptr({{ randomUInt }}) // always use uint64Ptr for foreign keys
+    {{ .LowerName }}Val := uintPtr(uint({{ randomUInt }})) // *uint FK field
     {{- else if eq .Type "*uint64" }}
     {{ .LowerName }}Val := uint64Ptr({{ randomUInt }})
+    {{- else if hasPrefix .Type "*" }}
+    {{ .LowerName }}Raw := uint({{ randomUInt }})
+    {{ .LowerName }}Val := &{{ .LowerName }}Raw
     {{- else }}
-    {{ .LowerName }}Val := {{ .Type }}Ptr({{ randomUInt }})
+    {{ .LowerName }}Val := {{ .Type }}({{ randomUInt }})
     {{- end }}
     {{- end }}
     {{- end }}
@@ -78,7 +80,7 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
         {{- else if eq .Type "time.Time" }}
         {{ .Name }}: timePtr(parseTime({{ .LowerName }}Val)),
         {{- else if .ForeignKeyModel }}
-        {{ .Name }}: uint64Ptr({{ .LowerName }}Val),
+        {{ .Name }}: {{ .LowerName }}Val,
         {{- else }}
         {{ .Name }}: {{ .LowerName }}Val,
         {{- end }}
@@ -120,7 +122,7 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
     {{- range .Fields }}
     {{- if and .Patch (not $foundPatch) }}
         {{- $foundPatch = true }}
-    patchVal := {{ if eq .Type "string" }}{{ randomString | printf "%q" }}{{ else if eq .Type "bool" }}{{ randomBool }}{{ else if eq .Type "time.Time" }}{{ randomTime | printf "%q" }}{{ else if .ForeignKeyModel }}uint64({{ randomUInt }}){{ else if eq .Type "*uint64" }}uint64Ptr({{randomUInt}}){{ else }}{{ .Type }}({{ .RandomFieldValue }}){{ end }}
+    patchVal := {{ if eq .Type "string" }}{{ randomString | printf "%q" }}{{ else if eq .Type "bool" }}{{ randomBool }}{{ else if eq .Type "time.Time" }}{{ randomTime | printf "%q" }}{{ else if .ForeignKeyModel }}uintPtr(uint({{ randomUInt }})){{ else if hasPrefix .Type "*" }}uintPtr(uint({{ randomUInt }})){{ else if eq .Type "*uint64" }}uint64Ptr({{randomUInt}}){{ else }}{{ .Type }}({{ .RandomFieldValue }}){{ end }}
     patch := &models.{{ $.Name }}Patch{
         {{- if eq .Type "string" }}
         {{ .Name }}: &patchVal,
@@ -129,7 +131,9 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
         {{- else if eq .Type "time.Time" }}
         {{ .Name }}: timePtr(parseTime(patchVal)),
         {{- else if .ForeignKeyModel }}
-        {{ .Name }}: uint64Ptr(patchVal),
+        {{ .Name }}: patchVal,
+        {{- else if hasPrefix .Type "*" }}
+        {{ .Name }}: patchVal,
         {{- else }}
         {{ .Name }}: &patchVal,
         {{- end }}
@@ -166,11 +170,13 @@ func Test{{ .Name }}Repo_BatchCreate(t *testing.T) {
             {{- else if eq .Type "time.Time" }}
             {{ .Name }}: timePtr(parseTime({{ randomTime | printf "%q" }})),
             {{- else if .ForeignKeyModel }}
-            {{ .Name }}: uint64Ptr({{ randomUInt }}),
+            {{ .Name }}: uintPtr(uint({{ randomUInt }})),
+            {{- else if hasPrefix .Type "*uint" }}
+            {{ .Name }}: uintPtr(uint({{ randomUInt }})),
             {{- else if eq .Type "*uint64" }}
             {{ .Name }}: uint64Ptr({{ randomUInt }}),
             {{- else }}
-            {{ .Name }}: {{ .Type }}Ptr({{ randomUInt }}),
+            {{ .Name }}: nil,
             {{- end }}
             {{- end }}
             {{- end }}

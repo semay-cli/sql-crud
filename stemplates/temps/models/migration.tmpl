@@ -8,11 +8,11 @@ import (
 	"time"
 	{{- end }}
 
-	"{{.ProjectName}}/database"
+	"{{.ProjectName}}/internal/platform/database"
 	"{{.ProjectName}}/configs"
-	"{{.ProjectName}}/logs"
+	"{{.ProjectName}}/internal/platform/logs"
 	{{- if ne .AuthAppName .AppName }}
-	{{ .AuthAppName | replaceString}}_models "{{.ProjectName}}/{{.AuthAppName}}/models"
+	{{ .AuthAppName | replaceString}}_models "{{.ProjectName}}/internal/modules/{{.AuthAppName | replaceString}}/models"
 	{{- end}}
 	"gorm.io/gorm/clause"
 	"github.com/google/uuid"

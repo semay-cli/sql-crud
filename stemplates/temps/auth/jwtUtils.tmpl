@@ -5,7 +5,7 @@ import (
 
 	{{- if eq .AuthAppName .CurrentAppName }}
 	"strconv"
-	"{{.ProjectName}}/{{.CurrentAppName}}/models"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 	{{- end }}
 	//"{{.ProjectName}}/configs"
 

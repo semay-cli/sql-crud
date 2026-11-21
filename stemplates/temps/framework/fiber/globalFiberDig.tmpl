@@ -1,4 +1,4 @@
-package manager
+package app
 
 import (
 	"context"
@@ -13,19 +13,19 @@ import (
 
 
 	{{- range .AppNames}}
-	{{ . | replaceString }}"{{$.ProjectName}}/{{ . }}"
-	{{ . | replaceString }}_repo "{{$.ProjectName}}/{{ . }}/repository"
-	{{ . | replaceString }}_svc "{{$.ProjectName}}/{{ . }}/services"
-	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/{{ . }}/controllers"
+	{{ . | replaceString }}"{{$.ProjectName}}/internal/modules/{{ . | replaceString }}"
+	{{ . | replaceString }}_repo "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/repository"
+	{{ . | replaceString }}_svc "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/services"
+	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/controllers"
 	{{- end }}
     flyway "github.com/semay-cli/flyway"
-	"{{.ProjectName}}/cache"
-	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/internal/platform/cache"
+	"{{.ProjectName}}/internal/platform/common"
 	"{{.ProjectName}}/configs"
-	"{{.ProjectName}}/logs"
-	"{{.ProjectName}}/crons"
-	"{{.ProjectName}}/database"
-	"{{.ProjectName}}/observe"
+	"{{.ProjectName}}/internal/platform/logs"
+	"{{.ProjectName}}/internal/platform/crons"
+	"{{.ProjectName}}/internal/platform/database"
+	"{{.ProjectName}}/internal/platform/observe"
 
     "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -198,7 +198,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 	// Open API Documentation
 	{{- range .AppNames}}
 	//  {{ . }} Swagger Docs
-	app.Get("/{{ . | replaceString}}/docs/doc.json", static.New("./{{ . }}/docs/swagger.json"))
+	app.Get("/{{ . | replaceString}}/docs/doc.json", static.New("./internal/modules/{{ . | replaceString }}/docs/swagger.json"))
 	// Serve {{ . | replaceString }} docs
 	app.Get("/{{ . | replaceString }}/docs/*", swagger.New(swagger.Config{
 		URL:          "/{{ . | replaceString }}/docs/doc.json", // Match the served JSON file
@@ -217,10 +217,10 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 
 	{{- end }}
 	{{- if eq .AuthAppType  "sso" }}
-	app.Use("/adm/*", static.New("./dist/sso_admin_ui"))
+	app.Use("/adm/*", static.New("./web/admin/dist"))
 
 	app.Get("/admin/*", func(ctx fiber.Ctx) error {
-		return ctx.SendFile("./dist/sso_admin_ui/index.html")
+		return ctx.SendFile("./web/admin/dist/index.html")
 	}).Name("Admin_UI")
 	{{- end }}
 

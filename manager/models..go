@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/semay-cli/sql-crud/generate"
 	"github.com/semay-cli/sql-crud/stemplates"
@@ -56,9 +57,14 @@ func runModelsCommand(cmd *cobra.Command, args []string) {
 func handleAppDirectoryAndLoadConfig(appName string) error {
 	stemplates.InitProjectJSON()
 	currentDir, _ := os.Getwd()
-	newDir := filepath.Join(currentDir, appName)
+	appSlug := strings.ReplaceAll(appName, "-", "_")
+	// Try internal/modules/<slug> first (new layout), fall back to <appName> (legacy)
+	newDir := filepath.Join(currentDir, "internal", "modules", appSlug)
+	if _, err := os.Stat(newDir); os.IsNotExist(err) {
+		newDir = filepath.Join(currentDir, appName)
+	}
 	if err := os.Chdir(newDir); err != nil {
-		fmt.Println("Errorr Changing directory")
+		fmt.Println("Error changing directory")
 		return fmt.Errorf("error changing directory: %v", err)
 	}
 	stemplates.RenderData.AppName = appName

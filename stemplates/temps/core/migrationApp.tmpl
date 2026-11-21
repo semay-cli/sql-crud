@@ -1,12 +1,12 @@
 
-package manager
+package app
 
 import (
 	"fmt"
 	{{- range .AppNames}}
-	{{ . | replaceString }} "{{$.ProjectName}}/{{ . }}/models"
+	{{ . | replaceString }} "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/models"
 	"{{$.ProjectName}}/configs"
-	"{{$.ProjectName}}/logs"
+	"{{$.ProjectName}}/internal/platform/logs"
 	{{- end }}
 	"github.com/spf13/cobra"
 	"go.uber.org/dig"

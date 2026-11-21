@@ -126,10 +126,22 @@ func LoadTemplate(name string) *template.Template {
 	return tmpl
 }
 
+// CommonGoModReplace pins dependencies that have module-path mismatches or
+// broken versions on the module proxy. Called once immediately after
+// go mod init and before go mod tidy.
+func CommonGoModReplace() {
+	// github.com/semay-cli/flyway@v1.0.0 declares module path "flyway"
+	// (no dot = invalid path in Go 1.17+). v0.0.3 has the correct path.
+	if err := exec.Command("go", "get", "github.com/semay-cli/flyway@v0.0.3").Run(); err != nil {
+		fmt.Printf("error pinning flyway: %v\n", err)
+	}
+}
+
 func CommonCMDInit() {
 	time.Sleep(2 * time.Second)
-	// running go mod tidy finally
-	if err := exec.Command("go", "get", "-u", ".").Run(); err != nil {
+	// go get ./... resolves all packages under the module root (works even
+	// when main.go lives under cmd/ rather than at the root).
+	if err := exec.Command("go", "get", "./...").Run(); err != nil {
 		fmt.Printf("error go get: %v \n", err)
 	}
 }
@@ -143,6 +155,11 @@ func CommonCMD() {
 	}
 	if err := exec.Command("go", "fmt", "./...").Run(); err != nil {
 		fmt.Printf("error formating codes: %v \n", err)
+	}
+	// Best-effort import cleanup: prefer goimports when available (it also
+	// removes unused / adds missing imports); otherwise go fmt above suffices.
+	if _, err := exec.LookPath("goimports"); err == nil {
+		_ = exec.Command("goimports", "-w", ".").Run()
 	}
 }
 

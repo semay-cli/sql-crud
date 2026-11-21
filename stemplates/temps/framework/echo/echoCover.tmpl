@@ -23,11 +23,11 @@ import (
 
 
     "github.com/stretchr/testify/assert"
-    {{ .AppName | replaceString }}_controllers "{{.ProjectName}}/{{ .AppName }}/controllers"
-    "{{.ProjectName}}/observe"
-    "{{.ProjectName}}/database"
-    {{ .AppName | replaceString }}_models "{{.ProjectName}}/{{ .AppName }}/models"
-    {{ .AppName | replaceString }}_testsetting "{{.ProjectName}}/{{ .AppName }}/testsetting"
+    {{ .AppName | replaceString }}_controllers "{{.ProjectName}}/internal/modules/{{.AppName | replaceString}}/controllers"
+    "{{.ProjectName}}/internal/platform/observe"
+    "{{.ProjectName}}/internal/platform/database"
+    {{ .AppName | replaceString }}_models "{{.ProjectName}}/internal/modules/{{.AppName | replaceString}}/models"
+    {{ .AppName | replaceString }}_testsetting "{{.ProjectName}}/internal/modules/{{.AppName | replaceString}}/testsetting"
 
 
 )

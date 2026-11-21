@@ -17,8 +17,8 @@ package {{ .AppName | replaceString }}
 //	@description				Description for what is this security definition being used
 
 import (
-	"{{.ProjectName}}/{{.AppName}}/controllers"
-	//"{{.ProjectName}}/logs"
+	"{{.ProjectName}}/internal/modules/{{.AppName | replaceString}}/controllers"
+	//"{{.ProjectName}}/internal/platform/logs"
 	"github.com/labstack/echo/v4"
 	//"github.com/labstack/echo/v4/middleware"
 )

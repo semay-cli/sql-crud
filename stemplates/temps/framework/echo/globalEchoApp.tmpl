@@ -1,4 +1,4 @@
-package manager
+package app
 
 import (
 	"context"
@@ -9,10 +9,10 @@ import (
 	"time"
 
 	{{- range .AppNames}}
-	{{ . | replaceString }} "{{$.ProjectName}}/{{ . }}"
+	{{ . | replaceString }} "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}"
 	{{- end }}
 	"{{.ProjectName}}/configs"
-	"{{.ProjectName}}/database"
+	"{{.ProjectName}}/internal/platform/database"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/labstack/gommon/log"
@@ -22,13 +22,13 @@ import (
 	echoSwagger "github.com/bushubdegefu/echo-swagger"
 
 	{{- range .AppNames}}
-	{{ . | replaceString }}_tasks "{{$.ProjectName}}/{{ . }}/scheduler"
-	{{ . | replaceString }}_service "{{$.ProjectName}}/{{ . }}/services"
+	{{ . | replaceString }}_tasks "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/scheduler"
+	{{ . | replaceString }}_service "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/services"
 	{{- end }}
 
 
 
-	"{{.ProjectName}}/observe"
+	"{{.ProjectName}}/internal/platform/observe"
 )
 
 var (
@@ -92,11 +92,11 @@ func echo_run(env string) {
 
 	{{- if eq .AuthAppType  "sso" }}
 	// Serve static files from the "dist/django_admin_ui" folder
-	app.Static("/", "./dist/sso_admin_ui")
+	app.Static("/", "./web/admin/dist")
 
 	// Handle "/admin/*" route and send the "index.html" file
 	app.GET("/admin/*", func(c echo.Context) error {
-		return c.File("./dist/sso_admin_ui/index.html")
+		return c.File("./web/admin/dist/index.html")
 	}).Name = "Admin_UI"
 
 	{{- end }}
@@ -105,7 +105,7 @@ func echo_run(env string) {
 	{{- range .AppNames}}
 	//  {{ . }} Swagger Docs
 	app.GET("/{{ . | replaceString }}/docs/doc.json", func(contx echo.Context) error {
-			return contx.File("{{ . }}/docs/swagger.json")
+			return contx.File("internal/modules/{{ . | replaceString }}/docs/swagger.json")
 		}).Name = "{{ . | replaceString}}_docs_json"
 
 	app.GET("/{{ . | replaceString}}/docs/*", echoSwagger.New(echoSwagger.Config{

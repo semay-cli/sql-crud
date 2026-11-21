@@ -1,12 +1,12 @@
 
-package manager
+package app
 
 import (
 	"sync"
 	"strings"
 
-	"{{.ProjectName}}/common"
-	"{{.ProjectName}}/observe"
+	"{{.ProjectName}}/internal/platform/common"
+	"{{.ProjectName}}/internal/platform/observe"
 	"github.com/gofiber/fiber/v3"
 	oteltrace "go.opentelemetry.io/otel/trace"
 )

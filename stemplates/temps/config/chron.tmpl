@@ -2,8 +2,8 @@ package crons
 
 import (
     {{- range .AppNames}}
-	{{ . | replaceString }}_sch "{{$.ProjectName}}/{{ . }}/scheduler"
-	{{ . | replaceString }}_repo "{{$.ProjectName}}/{{ . }}/repository"
+	{{ . | replaceString }}_sch "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/scheduler"
+	{{ . | replaceString }}_repo "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/repository"
 	{{- end }}
 	"{{ .ProjectName }}/configs"
 

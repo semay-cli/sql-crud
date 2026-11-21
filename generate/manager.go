@@ -2,6 +2,7 @@ package generate
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/semay-cli/sql-crud/stemplates"
 )
@@ -9,10 +10,13 @@ import (
 func GenerateMainAndManager(data stemplates.Data) {
 	tmplMain := stemplates.LoadTemplate("main")
 	tmplManager := stemplates.LoadTemplate("manager")
-	err := os.MkdirAll("manager", os.ModePerm)
-	if err != nil {
+	if err := os.MkdirAll("internal/app", os.ModePerm); err != nil {
 		panic(err)
 	}
-	stemplates.WriteTemplateToFile("main.go", tmplMain, data)
-	stemplates.WriteTemplateToFile("manager/manager.go", tmplManager, data)
+	cmdDir := "cmd/" + filepath.Base(data.ProjectName)
+	if err := os.MkdirAll(cmdDir, os.ModePerm); err != nil {
+		panic(err)
+	}
+	stemplates.WriteTemplateToFile(cmdDir+"/main.go", tmplMain, data)
+	stemplates.WriteTemplateToFile("internal/app/manager.go", tmplManager, data)
 }

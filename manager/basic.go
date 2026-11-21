@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/semay-cli/sql-crud/dist"
 	"github.com/semay-cli/sql-crud/generate"
@@ -104,23 +105,28 @@ func handleAppInitialization(appName, currentDir, authAppName string) {
 	stemplates.RenderData.AppName = appName
 	stemplates.RenderData.ProjectName = stemplates.ProjectSettings.ProjectName
 	stemplates.ProjectSettings.AppendAppName(appName, authAppName)
-	// Create app directory and switch to it
-	os.Mkdir(appName, os.ModePerm)
-	newDir := filepath.Join(currentDir, appName)
+	// Create app directory under internal/modules/ and switch to it
+	appSlug := strings.ReplaceAll(appName, "-", "_")
+	appRelDir := filepath.Join("internal", "modules", appSlug)
+	os.MkdirAll(appRelDir, os.ModePerm)
+	newDir := filepath.Join(currentDir, appRelDir)
 	_ = os.Chdir(newDir)
 	if stemplates.ProjectSettings.AuthAppType == "sso" {
 		// Generate the SSO schema app
 		generate.GenerateSSOAuth(stemplates.RenderData)
 	} else {
 		// Generate the Django auth Schema app
-		// generate.GenerateSSOAuth(stemplates.RenderData)
 		generate.GenerateDjangoAuth(stemplates.RenderData)
 	}
 }
 
 func handleAppDirectory(appName string) {
 	currentDir, _ := os.Getwd()
-	newDir := filepath.Join(currentDir, appName)
+	appSlug := strings.ReplaceAll(appName, "-", "_")
+	newDir := filepath.Join(currentDir, "internal", "modules", appSlug)
+	if _, err := os.Stat(newDir); os.IsNotExist(err) {
+		newDir = filepath.Join(currentDir, appName)
+	}
 	_ = os.Chdir(newDir)
 }
 

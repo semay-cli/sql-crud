@@ -1,7 +1,7 @@
 package db
 
 import (
-	"{{.ProjectName}}/{{ .CurrentAppName}}/models"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 	)
 {{ range .Models }}
 {{- $model := . }} 

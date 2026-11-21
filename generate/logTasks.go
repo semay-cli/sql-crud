@@ -20,18 +20,18 @@ func GenerateLogs(data stemplates.Data) {
 	tmplPools := stemplates.LoadTemplate("pools")
 	tmplZap := stemplates.LoadTemplate("zaplogger")
 	tmplZapH := stemplates.LoadTemplate("zaphelper")
-	err := os.MkdirAll("logs", os.ModePerm)
+	err := os.MkdirAll("internal/platform/logs", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	err = os.MkdirAll("pools", os.ModePerm)
+	err = os.MkdirAll("internal/platform/pools", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	stemplates.WriteTemplateToFile("logs/logfile.go", tmpl, data)
-	stemplates.WriteTemplateToFile("logs/zaplogger.go", tmplZap, data)
-	stemplates.WriteTemplateToFile("logs/helper.go", tmplZapH, data)
-	stemplates.WriteTemplateToFile("pools/pools.go", tmplPools, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/logfile.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/zaplogger.go", tmplZap, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/helper.go", tmplZapH, data)
+	stemplates.WriteTemplateToFile("internal/platform/pools/pools.go", tmplPools, data)
 }
 
 func GenerateLogsFiber(data stemplates.Data) {
@@ -39,16 +39,16 @@ func GenerateLogsFiber(data stemplates.Data) {
 	tmplPools := stemplates.LoadTemplate("pools")
 	tmplZap := stemplates.LoadTemplate("zaploggerFiber")
 	tmplZapH := stemplates.LoadTemplate("zaphelper")
-	err := os.MkdirAll("logs", os.ModePerm)
+	err := os.MkdirAll("internal/platform/logs", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	err = os.MkdirAll("pools", os.ModePerm)
+	err = os.MkdirAll("internal/platform/pools", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	stemplates.WriteTemplateToFile("logs/logfile.go", tmpl, data)
-	stemplates.WriteTemplateToFile("logs/zaplogger.go", tmplZap, data)
-	stemplates.WriteTemplateToFile("logs/helper.go", tmplZapH, data)
-	stemplates.WriteTemplateToFile("pools/pools.go", tmplPools, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/logfile.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/zaplogger.go", tmplZap, data)
+	stemplates.WriteTemplateToFile("internal/platform/logs/helper.go", tmplZapH, data)
+	stemplates.WriteTemplateToFile("internal/platform/pools/pools.go", tmplPools, data)
 }

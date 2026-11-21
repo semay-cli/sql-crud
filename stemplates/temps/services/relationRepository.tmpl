@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"{{ .ProjectName }}/{{ .AppName }}/models"
+	"{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
 	 "gorm.io/gorm"
 
 )

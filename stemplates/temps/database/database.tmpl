@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"{{ .ProjectName }}/configs"
-	"{{ .ProjectName }}/logs" // Import your Zap logger package
+	"{{.ProjectName}}/internal/platform/logs" // Import your Zap logger package
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jackc/pgx/v5"

@@ -23,26 +23,26 @@ func GenerateConfig(data stemplates.Data) {
 	tmplSnowFlake := stemplates.LoadTemplate("utilsSnowFlake")
 	tmplCsv := stemplates.LoadTemplate("utilsCsv")
 
-	err = os.MkdirAll("utils", os.ModePerm)
+	err = os.MkdirAll("internal/platform/utils", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	stemplates.WriteTemplateToFile("utils/keycloak.go", tmplKeycloak, data)
-	stemplates.WriteTemplateToFile("utils/base64.go", tmplbase64, data)
-	stemplates.WriteTemplateToFile("utils/email.go", tmplEmail, data)
-	stemplates.WriteTemplateToFile("utils/apiClient.go", tmplClient, data)
-	stemplates.WriteTemplateToFile("utils/snowflake.go", tmplSnowFlake, data)
-	stemplates.WriteTemplateToFile("utils/csv.go", tmplCsv, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/keycloak.go", tmplKeycloak, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/base64.go", tmplbase64, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/email.go", tmplEmail, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/apiClient.go", tmplClient, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/snowflake.go", tmplSnowFlake, data)
+	stemplates.WriteTemplateToFile("internal/platform/utils/csv.go", tmplCsv, data)
 }
 
 func GenerateCrons(data stemplates.Data) {
 	tmpl := stemplates.LoadTemplate("chron")
-	err := os.MkdirAll("crons", os.ModePerm)
+	err := os.MkdirAll("internal/platform/crons", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
 
-	stemplates.WriteTemplateToFile("crons/cron.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/platform/crons/cron.go", tmpl, data)
 }
 
 func GenerateConfigEnv(data stemplates.Data) {

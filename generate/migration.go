@@ -8,9 +8,9 @@ import (
 
 func GenerateAppDatabaseMigration(data stemplates.Data) {
 	tmpl := stemplates.LoadTemplate("migrationApp")
-	err := os.MkdirAll("manager", os.ModePerm)
+	err := os.MkdirAll("internal/app", os.ModePerm)
 	if err != nil {
 		panic(err)
 	}
-	stemplates.WriteTemplateToFile("manager/migration.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/migration.go", tmpl, data)
 }

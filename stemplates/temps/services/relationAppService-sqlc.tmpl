@@ -4,7 +4,7 @@ import (
     "context"
     "fmt"
     "database/sql"
-    "{{ .ProjectName }}/{{ .AppName }}/models"
+    "{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
     "github.com/jackc/pgx/v5"
 )
 

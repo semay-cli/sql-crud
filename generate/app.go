@@ -1,6 +1,8 @@
 package generate
 
 import (
+	"os"
+
 	"github.com/semay-cli/sql-crud/stemplates"
 )
 
@@ -31,9 +33,12 @@ func GenerateGlobalEchoAppMiddleware(data stemplates.Data) {
 	tmplZap := stemplates.LoadTemplate("globalZapMiddleware")
 	tmplJSONPool := stemplates.LoadTemplate("jsonPool")
 
-	stemplates.WriteTemplateToFile("manager/middleware.go", tmpl, data)
-	stemplates.WriteTemplateToFile("manager/zapmiddleware.go", tmplZap, data)
-	stemplates.WriteTemplateToFile("manager/json.go", tmplJSONPool, data)
+	if err := os.MkdirAll("internal/app", os.ModePerm); err != nil {
+		panic(err)
+	}
+	stemplates.WriteTemplateToFile("internal/app/middleware.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/zapmiddleware.go", tmplZap, data)
+	stemplates.WriteTemplateToFile("internal/app/json.go", tmplJSONPool, data)
 }
 
 func GenerateAppEchoGlobal(data stemplates.Data) {
@@ -41,7 +46,7 @@ func GenerateAppEchoGlobal(data stemplates.Data) {
 	// tmpl := stemplates.LoadTemplate("globalEchoApp")
 
 	data.SetBackTick()
-	stemplates.WriteTemplateToFile("manager/app.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/app.go", tmpl, data)
 }
 
 func GenerateGlobalFiberAppMiddleware(data stemplates.Data) {
@@ -49,9 +54,12 @@ func GenerateGlobalFiberAppMiddleware(data stemplates.Data) {
 	tmplZap := stemplates.LoadTemplate("globalFiberZapMiddleware")
 	tmplAdaptiveLimiter := stemplates.LoadTemplate("adaptiveLimiterFiber")
 
-	stemplates.WriteTemplateToFile("manager/adaptive.go", tmplAdaptiveLimiter, data)
-	stemplates.WriteTemplateToFile("manager/middleware.go", tmpl, data)
-	stemplates.WriteTemplateToFile("manager/zapmiddleware.go", tmplZap, data)
+	if err := os.MkdirAll("internal/app", os.ModePerm); err != nil {
+		panic(err)
+	}
+	stemplates.WriteTemplateToFile("internal/app/adaptive.go", tmplAdaptiveLimiter, data)
+	stemplates.WriteTemplateToFile("internal/app/middleware.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/zapmiddleware.go", tmplZap, data)
 
 }
 
@@ -60,5 +68,5 @@ func GenerateAppFiberGlobal(data stemplates.Data) {
 	// tmpl := stemplates.LoadTemplate("globalEchoApp")
 
 	data.SetBackTick()
-	stemplates.WriteTemplateToFile("manager/app.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/app.go", tmpl, data)
 }

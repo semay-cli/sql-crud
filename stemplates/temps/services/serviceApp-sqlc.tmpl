@@ -13,9 +13,9 @@ import (
 		{{- end }}
 	{{- end }}
 
-	"{{ .ProjectName }}/{{ $.AppName }}/models"
-	"{{ .ProjectName }}/streaming"
-	"{{ .ProjectName }}/common"
+	"{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+	"{{.ProjectName}}/internal/platform/streaming"
+	"{{.ProjectName}}/internal/platform/common"
 	 "database/sql"
      "github.com/jackc/pgx/v5"
 

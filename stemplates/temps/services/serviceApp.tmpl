@@ -13,8 +13,8 @@ import (
 		{{- end }}
 	{{- end }}
 
-	"{{ .ProjectName }}/{{ $.AppName }}/models"
-	"{{ .ProjectName }}/streaming"
+	"{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+	"{{.ProjectName}}/internal/platform/streaming"
 	 "gorm.io/gorm"
 
 )

@@ -8,9 +8,9 @@ import (
 
 	{{- if eq .AuthAppName .CurrentAppName }}
 	//"time"
-	"{{.ProjectName}}/{{ .CurrentAppName}}/models"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 	{{- end }}
-	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/internal/platform/common"
 	"github.com/labstack/echo/v4"
 )
 

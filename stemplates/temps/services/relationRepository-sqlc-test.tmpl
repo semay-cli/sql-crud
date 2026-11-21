@@ -6,11 +6,11 @@ import (
     "strconv"
     "testing"
 
-    "{{ .ProjectName }}/{{ .AppName }}/models"
-    "{{ .ProjectName }}/cache"
+    "{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+    "{{.ProjectName}}/internal/platform/cache"
     "{{ .ProjectName }}/configs"
-    "{{ .ProjectName }}/database"
-    "{{ .ProjectName }}/logs"
+    "{{.ProjectName}}/internal/platform/database"
+    "{{.ProjectName}}/internal/platform/logs"
 )
 
 func setup{{ .ParentName }}To{{ .FieldName }}TestRepo(t *testing.T) (*{{ .AppName | toPascalCase }}Repository, func()) {
@@ -87,9 +87,9 @@ func Test{{ .AppName | toPascalCase }}Repository_{{ .ParentName }}To{{ .FieldNam
         {{ .Name }}: timePtr(parseTime("{{ randomTime }}")),
         {{- else if .ForeignKeyModel }}
         {{- if eq .ForeignKeyModel $.ParentName }}
-        {{ .Name }}: uint64Ptr(parentObj.ID),
+        {{ .Name }}: uintPtr(uint(parentObj.ID)),
         {{- else }}
-        {{ .Name }}: uint64Ptr({{ .RandomFieldValue }}),
+        {{ .Name }}: uintPtr(uint({{ randomUInt }})),
         {{- end }}
         {{- else if eq .Type "uint" }}
         {{ .Name }}: uintPtr({{ randomUInt }}),

@@ -52,6 +52,7 @@ func InstallSSOhApp(userName, projectName, authAppName string) {
 	moduleName := fmt.Sprintf("github.com/%v/%v", userName, projectName)
 	stemplates.CommonProjectName(moduleName, projectName, "sso")
 	stemplates.CommonModInit(moduleName)
+	stemplates.CommonGoModReplace()
 	// Get current working directory
 	stemplates.InitProjectJSON()
 	stemplates.ProjectSettings.AuthAppType = "sso"

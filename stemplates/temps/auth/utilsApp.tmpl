@@ -10,7 +10,7 @@ import (
     "github.com/bwmarrin/snowflake"
     "github.com/oklog/ulid/v2"
 	{{- if eq .AuthAppName .CurrentAppName }}
-		"{{.ProjectName}}/{{.CurrentAppName}}/models"
+		"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 		"github.com/golang-jwt/jwt/v5"
 	{{- end }}
 

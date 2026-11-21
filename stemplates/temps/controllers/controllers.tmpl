@@ -16,9 +16,9 @@ import (
 	"strconv"
 	"time"
 	"github.com/labstack/echo/v4"
-	"{{.ProjectName}}/common"
-	"{{.ProjectName}}/{{.AppName}}/models"
-	// "{{.ProjectName}}/observe"
+	"{{.ProjectName}}/internal/platform/common"
+	"{{.ProjectName}}/internal/modules/{{.AppName | replaceString}}/models"
+	// "{{.ProjectName}}/internal/platform/observe"
 )
 
 var (

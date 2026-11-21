@@ -3,7 +3,7 @@ package services
 import (
 	"fmt"
 	"context"
-	"{{.ProjectName}}/{{ .CurrentAppName}}/repository"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/repository"
 	)
 
 func (s *{{ .CurrentAppName | toPascalCase }}Service) Login(email, password string, realmID *uint, ctx context.Context) (string, error) {

@@ -6,9 +6,9 @@ import (
 	"crypto/subtle"
 	"time"
 
-	"{{.ProjectName}}/common"
-	"{{.ProjectName}}/observe"
-	"{{.ProjectName}}/{{ .CurrentAppName}}/models"
+	"{{.ProjectName}}/internal/platform/common"
+	"{{.ProjectName}}/internal/platform/observe"
+	"{{.ProjectName}}/internal/modules/{{.CurrentAppName | replaceString}}/models"
 	"go.uber.org/zap"
 	)
 

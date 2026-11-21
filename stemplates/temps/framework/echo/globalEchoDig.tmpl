@@ -1,4 +1,4 @@
-package manager
+package app
 
 import (
 	"context"
@@ -23,19 +23,19 @@ import (
 
 
 	{{- range .AppNames}}
-	{{ . | replaceString }}"{{$.ProjectName}}/{{ . }}"
-	{{ . | replaceString }}_repo "{{$.ProjectName}}/{{ . }}/repository"
-	{{ . | replaceString }}_svc "{{$.ProjectName}}/{{ . }}/services"
-	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/{{ . }}/controllers"
+	{{ . | replaceString }}"{{$.ProjectName}}/internal/modules/{{ . | replaceString }}"
+	{{ . | replaceString }}_repo "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/repository"
+	{{ . | replaceString }}_svc "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/services"
+	{{ . | replaceString }}_ctrl "{{$.ProjectName}}/internal/modules/{{ . | replaceString }}/controllers"
 	{{- end }}
     flyway "github.com/semay-cli/flyway"
-	"{{.ProjectName}}/cache"
-	"{{.ProjectName}}/common"
+	"{{.ProjectName}}/internal/platform/cache"
+	"{{.ProjectName}}/internal/platform/common"
 	"{{.ProjectName}}/configs"
-	"{{.ProjectName}}/logs"
-	"{{.ProjectName}}/crons"
-	"{{.ProjectName}}/database"
-	"{{.ProjectName}}/observe"
+	"{{.ProjectName}}/internal/platform/logs"
+	"{{.ProjectName}}/internal/platform/crons"
+	"{{.ProjectName}}/internal/platform/database"
+	"{{.ProjectName}}/internal/platform/observe"
 
 	echoSwagger "github.com/bushubdegefu/echo-swagger"
 	"github.com/labstack/echo/v4"
@@ -172,11 +172,11 @@ func NewEchoApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrace
 
 		{{- if eq .AuthAppType  "sso" }}
 	// Serve static files from the "dist/django_admin_ui" folder
-	app.Static("/adm/", "./dist/sso_admin_ui")
+	app.Static("/adm/", "./web/admin/dist")
 
 	// Handle "/admin/*" route and send the "index.html" file
 	app.GET("/admin/*", func(c echo.Context) error {
-		return c.File("./dist/sso_admin_ui/index.html")
+		return c.File("./web/admin/dist/index.html")
 	}).Name = "Admin_UI"
 
 	{{- end }}
@@ -185,7 +185,7 @@ func NewEchoApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrace
 	{{- range .AppNames}}
 	//  {{ . }} Swagger Docs
 	app.GET("/{{ . | replaceString }}/docs/doc.json", func(contx echo.Context) error {
-			return contx.File("{{ . }}/docs/swagger.json")
+			return contx.File("internal/modules/{{ . | replaceString }}/docs/swagger.json")
 		}).Name = "{{ . | replaceString}}_docs_json"
 
 	app.GET("/{{ . | replaceString}}/docs/*", echoSwagger.New(echoSwagger.Config{

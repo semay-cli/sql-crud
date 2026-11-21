@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed sso_admin_ui/*
@@ -13,7 +14,7 @@ var sso_content embed.FS
 
 func SSOAdminUI() {
 	// Create the dist directory if it does not exist
-	err := os.MkdirAll("dist", os.ModePerm)
+	err := os.MkdirAll("web/admin/dist", os.ModePerm)
 	if err != nil {
 		fmt.Println("Error creating directory dist:", err)
 		return
@@ -37,7 +38,7 @@ func SSOAdminUI() {
 		}
 
 		// Create the target file path, preserving the directory structure
-		targetPath := filepath.Join("dist", path)
+		targetPath := filepath.Join("web/admin/dist", strings.TrimPrefix(path, "sso_admin_ui/"))
 
 		// Create the target directory if it does not exist
 		targetDir := filepath.Dir(targetPath)

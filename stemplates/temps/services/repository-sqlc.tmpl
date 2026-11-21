@@ -15,10 +15,10 @@ import (
     {{- if $break_3 }}
     "github.com/google/uuid"
     {{- end }}
-    "{{ .ProjectName }}/{{ $.AppName }}/models"
-    "{{ .ProjectName }}/streaming"
-    "{{ .ProjectName }}/querybuilder"
-    "{{ .ProjectName }}/common"
+    "{{ .ProjectName }}/internal/modules/{{.AppName | replaceString}}/models"
+    "{{.ProjectName}}/internal/platform/streaming"
+    "{{.ProjectName}}/internal/platform/querybuilder"
+    "{{.ProjectName}}/internal/platform/common"
     "github.com/jackc/pgx/v5"
 )
 
