@@ -58,24 +58,55 @@ var (
 	}
 )
 
+//	func runSwagInitForApps() {
+//		stemplates.InitProjectJSON()
+//		for _, appName := range stemplates.ProjectSettings.AppNames {
+//			appSlug := strings.ReplaceAll(appName, "-", "_")
+//			appDir := filepath.Join("internal", "modules", appSlug)
+//			if _, err := os.Stat(appDir); os.IsNotExist(err) {
+//				appDir = appName // legacy layout
+//			}
+//			dirArg := fmt.Sprintf("%s,internal/platform/common", appDir)
+//			outputDir := filepath.Join(appDir, "docs")
+//
+//			cmd := exec.Command(
+//				"swag", "init",
+//				"--generalInfo", "setup.go",
+//				"--output", outputDir,
+//				"--dir", dirArg,
+//			)
+//			fmt.Printf("Running: swag init --generalInfo setup.go --output %s --dir %s\n", outputDir, dirArg)
+//
+//			if err := cmd.Run(); err != nil {
+//				fmt.Printf("Error generating swagger for app '%s': %v\n", appName, err)
+//			} else {
+//				fmt.Printf("Swagger generated for app '%s'\n", appName)
+//			}
+//		}
+//	}
 func runSwagInitForApps() {
 	stemplates.InitProjectJSON()
+	projBase := filepath.Base(stemplates.ProjectSettings.ProjectName) // "v2-pg"
+	cmdDir := filepath.Join("cmd", projBase)
+
 	for _, appName := range stemplates.ProjectSettings.AppNames {
 		appSlug := strings.ReplaceAll(appName, "-", "_")
 		appDir := filepath.Join("internal", "modules", appSlug)
 		if _, err := os.Stat(appDir); os.IsNotExist(err) {
 			appDir = appName // legacy layout
 		}
-		dirArg := fmt.Sprintf("%s,internal/platform/common", appDir)
+		dirArg := fmt.Sprintf("%s,internal/platform/common,%s", cmdDir, appDir)
 		outputDir := filepath.Join(appDir, "docs")
 
-		cmd := exec.Command(
-			"swag", "init",
-			"--generalInfo", "setup.go",
-			"--output", outputDir,
+		args := []string{
+			"init",
+			"-g", "main.go",
 			"--dir", dirArg,
-		)
-		fmt.Printf("Running: swag init --generalInfo setup.go --output %s --dir %s\n", outputDir, dirArg)
+			"--parseInternal",
+			"-o", outputDir,
+		}
+		cmd := exec.Command("swag", args...)
+		fmt.Printf("Running: swag %s\n", strings.Join(args, " "))
 
 		if err := cmd.Run(); err != nil {
 			fmt.Printf("Error generating swagger for app '%s': %v\n", appName, err)

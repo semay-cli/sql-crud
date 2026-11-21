@@ -183,9 +183,9 @@ func GenerateSnowflake10(node *snowflake.Node) string {
 
 func sPtr(s string) *string { return &s }
 
-func boolPtr(b bool) *bool  { return &b }
+func new(b bool) *bool  { return &b }
 
-func timePtr(b time.Time) *time.Time {
+func TimePtr(b time.Time) *time.Time {
 	return &b
 }
 

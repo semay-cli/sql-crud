@@ -76,9 +76,9 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
         {{- if eq .Type "string" }}
         {{ .Name }}: sPtr({{ .LowerName }}Val),
         {{- else if eq .Type "bool" }}
-        {{ .Name }}: boolPtr({{ .LowerName }}Val),
+        {{ .Name }}: new({{ .LowerName }}Val),
         {{- else if eq .Type "time.Time" }}
-        {{ .Name }}: timePtr(parseTime({{ .LowerName }}Val)),
+        {{ .Name }}: newparseTime({{ .LowerName }}Val)),
         {{- else if .ForeignKeyModel }}
         {{ .Name }}: {{ .LowerName }}Val,
         {{- else }}
@@ -127,9 +127,9 @@ func Test{{ .Name }}Repo_FullLifecycle(t *testing.T) {
         {{- if eq .Type "string" }}
         {{ .Name }}: &patchVal,
         {{- else if eq .Type "bool" }}
-        {{ .Name }}: boolPtr(patchVal),
+        {{ .Name }}: new(patchVal),
         {{- else if eq .Type "time.Time" }}
-        {{ .Name }}: timePtr(parseTime(patchVal)),
+        {{ .Name }}: newparseTime(patchVal)),
         {{- else if .ForeignKeyModel }}
         {{ .Name }}: patchVal,
         {{- else if hasPrefix .Type "*" }}
@@ -166,9 +166,9 @@ func Test{{ .Name }}Repo_BatchCreate(t *testing.T) {
             {{- if eq .Type "string" }}
             {{ .Name }}: sPtr({{ randomString | printf "%q" }}),
             {{- else if eq .Type "bool" }}
-            {{ .Name }}: boolPtr({{ randomBool }}),
+            {{ .Name }}: new({{ randomBool }}),
             {{- else if eq .Type "time.Time" }}
-            {{ .Name }}: timePtr(parseTime({{ randomTime | printf "%q" }})),
+            {{ .Name }}: newparseTime({{ randomTime | printf "%q" }})),
             {{- else if .ForeignKeyModel }}
             {{ .Name }}: uintPtr(uint({{ randomUInt }})),
             {{- else if hasPrefix .Type "*uint" }}
