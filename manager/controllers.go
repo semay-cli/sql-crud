@@ -2,6 +2,8 @@ package manager
 
 import (
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/semay-cli/sql-crud/generate"
 	"github.com/semay-cli/sql-crud/stemplates"
@@ -19,10 +21,9 @@ var (
 	}
 )
 
-// runModelsCommand handles the execution of the 'models' command
+// runControllerCommand handles the execution of the 'controller' command
 func runControllerCommand(cmd *cobra.Command, args []string) {
 
-	// framework, _ := cmd.Flags().GetString("frame")
 	appName, _ := cmd.Flags().GetString("app")
 	frameName, _ := cmd.Flags().GetString("frame")
 
@@ -37,6 +38,21 @@ func runControllerCommand(cmd *cobra.Command, args []string) {
 		return
 	}
 
+	// Auto-detect framework from setup.go when --frame is not specified.
+	if frameName == "" {
+		if content, err := os.ReadFile("setup.go"); err == nil {
+			if strings.Contains(string(content), "gofiber/fiber") {
+				frameName = "fiber"
+			} else if strings.Contains(string(content), "labstack/echo") {
+				frameName = "echo"
+			}
+		}
+		// Fall back to fiber (the primary install path).
+		if frameName == "" {
+			frameName = "fiber"
+		}
+	}
+
 	if frameName == "fiber" {
 		generate.GenerateControllersFiber(stemplates.RenderData)
 	} else {
@@ -44,7 +60,6 @@ func runControllerCommand(cmd *cobra.Command, args []string) {
 	}
 	generate.GenerateControllerInit(stemplates.RenderData)
 	stemplates.CommonCMD()
-	// }
 }
 
 func init() {

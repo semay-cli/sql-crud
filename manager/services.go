@@ -60,7 +60,9 @@ func init() {
 	servicecli.Flags().StringVarP(&config_file, "config", "c", "config.json", "Specify the data file to load")
 	// servicecli.Flags().StringP("frame", "f", "", "frame work to use for building the")
 	servicecli.Flags().StringP("app", "a", "", "Set app name, e.g., \"blue-auth\"")
-	servicecli.Flags().StringP("orm", "o", "", "Set orm name, e.g., \"sqlc\"")
+	// Default to sqlc to match the install flow (fiber-install / install both
+	// generate SQLC repos). Users who want GORM pass --orm gorm explicitly.
+	servicecli.Flags().StringP("orm", "o", "sqlc", "Set orm name: \"sqlc\" (default) or \"gorm\"")
 
 	// Register commands to the root (goFrame)
 
