@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 	"log"
-	"net/http"
 	"strconv"
 	"strings"
 	"database/sql"
@@ -29,7 +28,7 @@ import (
 
     "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/Flussen/swagger-fiber-v3"
+	//"github.com/Flussen/swagger-fiber-v3"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"github.com/gofiber/fiber/v3/middleware/idempotency"
@@ -198,14 +197,7 @@ func NewFiberApp(cfg *configs.EnvConfig, logger *logs.Logger, appTracer oteltrac
 	// Open API Documentation
 	{{- range .AppNames}}
 	//  {{ . }} Swagger Docs
-	app.Get("/{{ . | replaceString}}/docs/doc.json", static.New("./internal/modules/{{ . | replaceString }}/docs/swagger.json"))
-	// Serve {{ . | replaceString }} docs
-	app.Get("/{{ . | replaceString }}/docs/*", swagger.New(swagger.Config{
-		URL:          "/{{ . | replaceString }}/docs/doc.json", // Match the served JSON file
-		// Optional: UI Customizations
-		DeepLinking:  false,
-		DocExpansion: "none",
-	}))
+	mountModuleDocs(app, "/{{ . | replaceString}}/docs", "./internal/modules/{{ . | replaceString}}/docs/swagger.json")
 	{{- end }}
 
 	{{-  if eq .AuthAppType  "standalone" }}

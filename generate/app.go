@@ -65,8 +65,10 @@ func GenerateGlobalFiberAppMiddleware(data stemplates.Data) {
 
 func GenerateAppFiberGlobal(data stemplates.Data) {
 	tmpl := stemplates.LoadTemplate("globalFiberDig")
+	swaggerUiTmpl := stemplates.LoadTemplate("swagger_ui")
 	// tmpl := stemplates.LoadTemplate("globalEchoApp")
 
 	data.SetBackTick()
 	stemplates.WriteTemplateToFile("internal/app/app.go", tmpl, data)
+	stemplates.WriteTemplateToFile("internal/app/swagger_ui.go", swaggerUiTmpl, data)
 }

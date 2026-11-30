@@ -208,9 +208,13 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) ClientCredentials(ctx c
 	}
 
 	var client models.Client
-	if err := q.First(&client).Error; err != nil {
-		return fail(fmt.Errorf("client lookup failed: %w", err))
-	}
+	if err := q.
+    		Preload("Groups").
+    		Preload("Scopes").
+    		Preload("Roles").
+    		First(&client).Error; err != nil {
+    		return fail(fmt.Errorf("client lookup failed: %w", err))
+    	}
 	if client.ClientSecret == "" || subtle.ConstantTimeCompare([]byte(client.ClientSecret), []byte(clientSecret)) != 1 {
 		return fail(fmt.Errorf("client credential check failed for %s", clientID))
 	}
@@ -225,20 +229,21 @@ func (s *{{ .CurrentAppName | toPascalCase }}Repository) ClientCredentials(ctx c
 		return fail(fmt.Errorf("client %s is not bound to a realm (AppID) and no app_id was supplied", clientID))
 	}
 
-	scopes := []string{}
-	if client.ScopeId != nil {
-		var scope models.Scope
-		if err := s.DB.WithContext(ctx).First(&scope, *client.ScopeId).Error; err == nil {
-			scopes = append(scopes, scope.Name)
-		}
-	}
-	groups := []string{}
-	if client.GroupId != nil {
-		var group models.Group
-		if err := s.DB.WithContext(ctx).First(&group, *client.GroupId).Error; err == nil {
-			groups = append(groups, group.Name)
-		}
-	}
+	// 5. Build scopes,roles & groups
+    scopes := make([]string, len(client.Scopes))
+    for i, v := range client.Scopes {
+        scopes[i] = v.Name
+    }
+    groups := make([]string, len(client.Groups))
+    for i, v := range client.Groups {
+        groups[i] = v.Name
+    }
+
+    roles := make([]string, len(client.Roles))
+    for i, v := range client.Roles {
+        roles[i] = v.Name
+    }
+
 
 	// Service-account subject: UserID 0 distinguishes a client token from a
 	// user token; AppID stamps the realm; Email carries the client id for

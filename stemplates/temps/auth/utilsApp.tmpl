@@ -183,8 +183,10 @@ func GenerateSnowflake10(node *snowflake.Node) string {
 
 func sPtr(s string) *string { return &s }
 
-func new(b bool) *bool  { return &b }
+func boolPtr(b bool) *bool { return &b }
 
+func timePtr(t time.Time) *time.Time { return &t }
+// TimePtr is kept as an alias for backward compatibility.
 func TimePtr(b time.Time) *time.Time {
 	return &b
 }

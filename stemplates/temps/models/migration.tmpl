@@ -18,6 +18,9 @@ import (
 	"github.com/google/uuid"
 )
 
+func TimePtr(b time.Time) *time.Time {
+	return &b
+}
 
 func InitDatabase(test_flag bool, cfg *configs.EnvConfig,logger *logs.Logger) {
 

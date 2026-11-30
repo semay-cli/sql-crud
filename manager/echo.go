@@ -86,8 +86,8 @@ var (
 //	}
 func runSwagInitForApps() {
 	stemplates.InitProjectJSON()
-	projBase := filepath.Base(stemplates.ProjectSettings.ProjectName) // "v2-pg"
-	cmdDir := filepath.Join("cmd", projBase)
+	//projBase := filepath.Base(stemplates.ProjectSettings.ProjectName)
+	//cmdDir := filepath.Join("cmd", projBase)
 
 	for _, appName := range stemplates.ProjectSettings.AppNames {
 		appSlug := strings.ReplaceAll(appName, "-", "_")
@@ -95,12 +95,13 @@ func runSwagInitForApps() {
 		if _, err := os.Stat(appDir); os.IsNotExist(err) {
 			appDir = appName // legacy layout
 		}
-		dirArg := fmt.Sprintf("%s,internal/platform/common,%s", cmdDir, appDir)
+		//dirArg := fmt.Sprintf("%s,internal/platform/common,%s", cmdDir, appDir)
+		dirArg := fmt.Sprintf("%s,internal/platform/common,%s", appDir, appDir)
 		outputDir := filepath.Join(appDir, "docs")
 
 		args := []string{
 			"init",
-			"-g", "main.go",
+			"-g", "setup.go",
 			"--dir", dirArg,
 			"--parseInternal",
 			"-o", outputDir,

@@ -1,6 +1,7 @@
 package models
 
 import (
+	"fmt"
 	"math/rand"
 	"crypto/sha512"
 	"encoding/hex"
@@ -22,21 +23,26 @@ type Pagination struct {
 	CursorCreatedAt *time.Time // Last seen created_at for cursor pagination
 }
 
-// Validate checks and adjusts the pagination values to enforce sane defaults and limits.
-// Returns an error if the input is invalid (e.g., negative numbers).
+// Validate checks and adjusts the pagination values to enforce sane defaults
+// and limits. When using cursor pagination both CursorID and CursorCreatedAt
+// must be supplied together; offset pagination falls back to Page/Size.
 func (p *Pagination) Validate() error {
-
-	// Set default values if not provided or invalid
-	if p.Page <= 0 {
-		p.Page = 1
-	}
 	if p.Size <= 0 {
 		p.Size = 20
 	}
-
-	// Enforce maximum limit
 	if p.Size > 100 {
 		p.Size = 100
+	}
+
+	// Cursor pagination requires both fields together.
+	cursorPartial := (p.CursorID != "") != (p.CursorCreatedAt != nil)
+	if cursorPartial {
+		return fmt.Errorf("cursor pagination requires both CursorID and CursorCreatedAt")
+	}
+
+	// Offset pagination: only enforce Page defaults when not using a cursor.
+	if p.CursorID == "" && p.Page <= 0 {
+		p.Page = 1
 	}
 
 	return nil

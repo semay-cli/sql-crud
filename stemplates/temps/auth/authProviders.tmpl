@@ -30,9 +30,6 @@ type AuthProvider interface {
 	Authenticate(ctx context.Context, credentials map[string]string) (ExternalIdentity, error)
 }
 
-func TimePtr(b time.Time) *time.Time {
-	return &b
-}
 
 // resolveAppID falls back to DEFAULT_APP_ID when a login request didn't
 // specify which App a newly auto-provisioned user should belong to.

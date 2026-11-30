@@ -211,7 +211,7 @@
         "name": "Client",
         "search_fields": ["name", "description","active$exact$boolean"],
         "get_one_fields" : ["name"],
-        "rln_model": [],
+        "rln_model": ["Group$mtm$@$client_groups", "Scope$mtm$@$client_scopes","Role$mtm$@$client_roles"],
         "fields": [
           {
             "name": "ID",
@@ -249,18 +249,25 @@
             "db_type" : "BOOLEAN NOT NULL DEFAULT TRUE"
           },
           {
-            "name": "ScopeId",
-            "type": "*uint",
-            "annotation": "gorm:\"foreignkey:ScopeId OnDelete:SET NULL\" json:\"scope_id,omitempty\" swaggertype:\"number\"",
-            "curd_flag": "true$true$false$false$true$false",
-            "db_type": "INTEGER REFERENCES scopes(id) ON DELETE SET NULL"
+            "name": "Scopes",
+            "type": "[]Scope",
+            "annotation": "gorm:\"many2many:client_scopes; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"scopes,omitempty\"",
+            "curd_flag": "false$false$false$false$false$true",
+            "db_type": "None"
           },
           {
-            "name": "GroupId",
-            "type": "*uint",
-            "annotation": "gorm:\"foreignkey:GroupId OnDelete:SET NULL\" json:\"group_id,omitempty\" swaggertype:\"number\"",
-            "curd_flag": "true$true$false$false$true$false",
-            "db_type": "INTEGER REFERENCES groups(id) ON DELETE SET NULL"
+             "name": "Groups",
+             "type": "[]Group",
+             "annotation": "gorm:\"many2many:client_groups; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"groups,omitempty\"",
+             "curd_flag": "false$false$false$false$false$true",
+             "db_type": "None"
+          },
+          {
+              "name": "Roles",
+              "type": "[]Role",
+              "annotation": "gorm:\"many2many:client_roles; constraint:OnUpdate:CASCADE; OnDelete:CASCADE;\" json:\"roles,omitempty\"",
+              "curd_flag": "false$false$false$false$false$true",
+              "db_type": "None"
           },
           {
             "name": "AppID",

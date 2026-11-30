@@ -110,6 +110,7 @@ func InstallSSOhApp(userName, projectName, authAppName string) {
 	generate.GenerateCrons(stemplates.RenderData)
 	generate.GenerateConfigEnv(stemplates.RenderData)
 	generate.GenerateConfigAppEnv(stemplates.RenderData)
+	generate.GenerateMakefile(stemplates.RenderData)
 
 	dist.SSOAdminUI()
 	// After all commands are successfully executed

@@ -455,8 +455,20 @@ var FuncMap = template.FuncMap{
 	"hasPrefix":               hasPrefix,
 	"randomFloat":             randomFloat,
 	"seq":                     seq,
+	"pathBase":                pathBase, // last segment of a /-separated path (binary name from module path)
 }
 
 func add(a int, b int) int {
 	return a + b
+}
+
+// pathBase returns the last segment of a forward-slash-separated path.
+// e.g. "github.com/user/myapp" -> "myapp". Used to derive the binary name
+// from the Go module path for Makefile/Dockerfile/cmd-dir targets.
+func pathBase(s string) string {
+	if s == "" {
+		return ""
+	}
+	parts := strings.Split(s, "/")
+	return parts[len(parts)-1]
 }

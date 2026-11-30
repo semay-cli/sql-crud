@@ -1,43 +1,19 @@
-FROM golang:latest
+# Build stage
+FROM golang:1.24 AS builder
+WORKDIR /build
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=1 go build -ldflags="-s -w" -o /app ./cmd/{{.ProjectName | pathBase}}/
 
-USER root
-
-RUN apt -y update && apt -y upgrade
-
-RUN apt -y install build-essential pkg-config g++ git cmake yasm
-
-RUN apt install build-essential pkg-config git
-
-RUN apt install -y libc6 libc-bin
-
-RUN apt -y install systemd
-
-RUN apt -y install systemctl
-
-WORKDIR /playground/
-
-COPY docs /playground/
-
-COPY app /playground/
-
-COPY configs/ /playground/configs/
-
-COPY docs /playground/
-
-COPY app.service /etc/systemd/system/
-
-COPY haproxy.cfg /etc/haproxy/haproxy.cfg
-
-RUN chmod +x app
-
-RUN systemctl daemon-reload
-
-RUN ./app migrate
-
+# Runtime stage
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates tzdata && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=builder /app .
+COPY configs/ ./configs/
+COPY web/ ./web/
+COPY db/ ./db/
 EXPOSE 7500
-
-RUN systemctl start app
-
-# CMD ["systemctl","start","app"]
-
-CMD ["systemctl","start","app"]
+CMD ["./app", "run"]

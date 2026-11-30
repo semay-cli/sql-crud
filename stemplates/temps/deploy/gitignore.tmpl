@@ -1,4 +1,27 @@
-configs/*
+# Binaries
+bin/
+*.exe
+
+# Config (contains secrets)
+configs/.env
+configs/.dev.env
+configs/.prod.env
+configs/.staging.env
+
+# Logs
+*.log
 *.logs
+
+# Test env
 tests/.env
 tests/.test.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

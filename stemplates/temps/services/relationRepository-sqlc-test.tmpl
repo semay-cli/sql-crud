@@ -53,9 +53,9 @@ func Test{{ .AppName | toPascalCase }}Repository_{{ .ParentName }}To{{ .FieldNam
         {{- if eq .Type "string" }}
         {{ .Name }}: sPtr("{{ randomString }}"),
         {{- else if eq .Type "bool" }}
-        {{ .Name }}: new({{ randomBool }}),
+        {{ .Name }}: boolPtr({{ randomBool }}),
         {{- else if eq .Type "time.Time" }}
-        {{ .Name }}: newparseTime("{{ randomTime }}")),
+        {{ .Name }}: timePtr(parseTime("{{ randomTime }}")),
         {{- else if eq .Type "uint" }}
         {{ .Name }}: uintPtr({{ randomUInt }}),
         {{- else if eq .Type "uint64" }}
@@ -82,9 +82,9 @@ func Test{{ .AppName | toPascalCase }}Repository_{{ .ParentName }}To{{ .FieldNam
         {{- if eq .Type "string" }}
         {{ .Name }}: sPtr("{{ randomString }}"),
         {{- else if eq .Type "bool" }}
-        {{ .Name }}: new({{ randomBool }}),
+        {{ .Name }}: boolPtr({{ randomBool }}),
         {{- else if eq .Type "time.Time" }}
-        {{ .Name }}: newparseTime("{{ randomTime }}")),
+        {{ .Name }}: timePtr(parseTime("{{ randomTime }}")),
         {{- else if .ForeignKeyModel }}
         {{- if eq .ForeignKeyModel $.ParentName }}
         {{ .Name }}: uintPtr(uint(parentObj.ID)),

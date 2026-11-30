@@ -1,0 +1,86 @@
+package app
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
+)
+
+// mountModuleDocs serves a module OpenAPI file and the Swagger UI page.
+// doc.json and docs.json both return the same spec. The UI page is index.html.
+func mountModuleDocs(app *fiber.App, prefix, specFile string) {
+	app.Get(prefix+"/doc.json", static.New(specFile))
+	app.Get(prefix+"/docs.json", static.New(specFile))
+	app.Get(prefix, redirectDocsIndex(prefix))
+	app.Get(prefix+"/", redirectDocsIndex(prefix))
+	app.Get(prefix+"/*", swaggerUI(prefix, specFile))
+}
+
+func redirectDocsIndex(prefix string) fiber.Handler {
+	target := prefix + "/index.html"
+	return func(c fiber.Ctx) error {
+		return c.Redirect().Status(fiber.StatusMovedPermanently).To(target)
+	}
+}
+
+func swaggerUI(prefix, specFile string) fiber.Handler {
+	page := swaggerIndexHTML(prefix + "/doc.json")
+	return func(c fiber.Ctx) error {
+		switch strings.Trim(c.Params("*"), "/") {
+		case "":
+			return c.Redirect().Status(fiber.StatusMovedPermanently).To(prefix + "/index.html")
+		case "index.html":
+			relaxDocsHeaders(c)
+			c.Set(fiber.HeaderContentType, fiber.MIMETextHTMLCharsetUTF8)
+			return c.SendString(page)
+		case "doc.json", "docs.json":
+			c.Type("json")
+			return c.SendFile(specFile)
+		default:
+			return c.SendStatus(http.StatusNotFound)
+		}
+	}
+}
+
+// relaxDocsHeaders lets the browser load Swagger UI from the CDN.
+// Helmet's default Cross-Origin-Embedder-Policy is require-corp, which blocks
+// those scripts, and Fiber 3.7's c.Path(value) rewrites the request path, so
+// the swagger-fiber-v3 handler no longer matches index.html.
+func relaxDocsHeaders(c fiber.Ctx) {
+	c.Set("Cross-Origin-Embedder-Policy", "unsafe-none")
+	c.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	c.Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+	c.Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: https://cdnjs.cloudflare.com; font-src 'self' data: https://cdnjs.cloudflare.com; connect-src 'self'")
+}
+
+func swaggerIndexHTML(specURL string) string {
+	return fmt.Sprintf(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Swagger UI</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui-bundle.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/swagger-ui/5.17.14/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: %q,
+        dom_id: "#swagger-ui",
+        deepLinking: false,
+        docExpansion: "none",
+        validatorUrl: null,
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        layout: "StandaloneLayout"
+      });
+    };
+  </script>
+</body>
+</html>`, specURL)
+}

@@ -22,6 +22,11 @@ func HaproxyFrame(data stemplates.Data) {
 }
 
 func AppServiceFrame(data stemplates.Data) {
-	tmpl := stemplates.LoadTemplate("service.tmpl")
+	tmpl := stemplates.LoadTemplate("service")
 	stemplates.WriteTemplateToFile("app.service", tmpl, data)
+}
+
+func GenerateMakefile(data stemplates.Data) {
+	tmpl := stemplates.LoadTemplate("makefile")
+	stemplates.WriteTemplateToFile("Makefile", tmpl, data)
 }
